@@ -16,6 +16,11 @@ import urllib.request
 from pathlib import Path
 
 import numpy as np
+
+# This is a PyTorch-only comparison. Avoid importing an installed TensorFlow
+# backend through Transformers, which can emit irrelevant oneDNN startup logs.
+os.environ.setdefault("USE_TF", "0")
+
 import torch
 from datasets import load_dataset
 from sklearn.metrics import accuracy_score, f1_score

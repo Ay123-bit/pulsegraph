@@ -19,6 +19,8 @@ Fine-tuned `distilbert-base-uncased` for one epoch on Financial PhraseBank `sent
 
 The project owner also ran the same fine-tuning script for **3 epochs** (seed 17): eval loss **0.1451**, accuracy **0.9581**, macro-F1 **0.9419**, training time **334.08 s**, and evaluation time **6.39 s**. This remains a small three-class financial-sentiment task, not transaction descriptions or fraud labels; it is a single split and does not establish deployment quality.
 
+The owner then compared the saved fine-tuned DistilBERT and `gemini-3.5-flash-lite` on the same deterministic 16-sentence held-out sample. DistilBERT accuracy/macro-F1 were **1.000/1.000**, with mean latency **23.02 ms per sentence**; Gemini accuracy/macro-F1 were **0.9375/0.9548**, latency p50/p95 **1,217.6/6,000.3 ms**, and usage **906 input / 176 output tokens**. At the paid Standard-tier Gemini prices above, the sample estimates to **$0.0007118 USD**; actual billing may be $0 on Free tier. The sample is too small to establish model superiority and is sentiment, not fraud. No current result yet compares two Gemini models.
+
 ## Synthetic graph-learning demonstration
 
 The two-layer GraphSAGE-style model trained on the 196 synthetic PulseGraph events with chronological 70/15/15 train/validation/test partitions. Edges connect a transaction to earlier transactions sharing account, device, or IP. Test precision **1.000**, recall **0.833**, F1 **0.909**, PR-AUC **0.959**, ROC-AUC **0.965**. Only 30 test nodes and 12 positive nodes were present; the result demonstrates code flow, not real-data graph performance.
@@ -35,7 +37,7 @@ A later attempt at five repetitions and a three-role run received Gemini HTTP **
 
 ## Not run in this snapshot
 
-- Repeated agent runs (`--repeat`), same-suite comparison across multiple Gemini models, the DistilBERT-vs-Gemini comparison, and the three-role workflow have code but no recorded results yet. These require the owner's Gemini API environment and can incur API charges.
+- Same-suite comparison across multiple Gemini models and the three-role workflow still have code but no recorded successful results. These require the owner's Gemini API environment and can incur API charges. The DistilBERT-vs-Gemini comparison is recorded above on only 16 sentences.
 - The optional Elliptic++ graph benchmark requires three CSVs downloaded by the user; it has not been run here. The group-disaggregated ULB metrics require a data-use-approved group column; the public CSV has none.
 - To have future CLI runs calculate a paid-standard list-price estimate, set `GEMINI_INPUT_USD_PER_MILLION=0.30` and `GEMINI_OUTPUT_USD_PER_MILLION=2.50` for `gemini-3.5-flash-lite`; check [current pricing](https://ai.google.dev/gemini-api/docs/pricing) again before each report. These rates do not assert the account's actual bill.
 - A fair or robust subgroup audit: the public table has no demographic or protected-group fields, and the generated graph scenarios are not suitable for such claims.
