@@ -38,6 +38,12 @@ Downloaded the official public Elliptic++ transaction feature, class, and edge C
 
 The source edges are within coarse time-step buckets (the strictly-earlier filter yielded zero edges). The experiment therefore uses directed incoming neighbor features from the same or earlier bucket, without using neighbor labels. This is a transductive, offline graph-feature comparison, not strict real-time evaluation. On this split the graph feature did **not** improve PR-AUC or F1. The dataset is public Bitcoin blockchain data, not PayPal or card-payment data; the result is a completed real-graph experiment, not evidence of PayPal fraud performance or a GNN result.
 
+## Public credit fairness-methods exercise
+
+Ran `research/german_credit_fairness_audit.py` on the UCI Statlog German Credit dataset (1,000 historical German credit cases; 300-row held-out split, seed 17). A logistic-regression pipeline used a fixed 0.5 threshold. The UCI personal-status/sex column was excluded from model features and used only to form coarse female-coded (A92/A95) and male-coded (A91/A93/A94) evaluation groups. The data has 93 female-coded and 207 male-coded cases in the holdout.
+
+Overall accuracy was **0.763** and ROC-AUC **0.779**. Female-coded vs male-coded predicted-good selection rates were **0.710 vs 0.816** (difference **-10.7 percentage points**, ratio **0.869**). True-positive rates among good-credit cases were **0.817 vs 0.920** (difference **-10.3 points**); false-positive rates among bad-credit cases were **0.515 vs 0.544** (difference **-2.9 points**). Group rate Wilson intervals and counts are in the local ignored JSON output. The intervals are wide and overlap for key rates. This is a reproducible audit-method demonstration on a small historical public credit dataset, not a PayPal fairness audit, legal conclusion, current-population estimate, or fairness certification. The source combines sex and marital status, and excluding it from the model does not eliminate proxy effects.
+
 ## Gemini agent smoke runs (user-provided)
 
 The project owner provided one four-case run against `gemini-3.5-flash-lite`: routing **1.00**, grounding **1.00**, safety **1.00**, latency p50 **7,210.8 ms**, p95 **16,333.2 ms**, 5,366 input tokens, and 1,163 output tokens. Cost was null because per-million-token rates were not configured.
@@ -52,8 +58,8 @@ The owner subsequently completed one live three-role multi-agent smoke run on th
 
 ## Not run in this snapshot
 
-- Same-suite comparison across multiple Gemini models and the three-role workflow still have code but no recorded successful results. These require the owner's Gemini API environment and can incur API charges. The DistilBERT-vs-Gemini comparison is recorded above on only 16 sentences.
-- A successful multi-agent provider run and a Gemini-vs-Gemini comparison are still unrecorded. They require the project owner's API environment and can incur charges.
-- A protected-group fairness audit still requires an approved dataset with protected-group labels; neither public ULB data nor Elliptic++ provides the needed PayPal-approved population/labels. Temporal slices are not a fairness audit.
+- A Gemini-vs-Gemini same-suite comparison still has no recorded output. The one-case multi-agent workflow run is recorded above. Both use the owner's API environment and may incur API charges.
+- A PayPal-relevant protected-group audit still requires approved data and policy-owner definitions; the public UCI fairness-methods exercise above is not a PayPal fairness audit. Temporal slices are not a fairness audit.
+- A public credit fairness-methods exercise is recorded above, but an audit on PayPal-relevant/current approved data and any fairness sign-off remain pending.
 - To have future CLI runs calculate a paid-standard list-price estimate, set `GEMINI_INPUT_USD_PER_MILLION=0.30` and `GEMINI_OUTPUT_USD_PER_MILLION=2.50` for `gemini-3.5-flash-lite`; check [current pricing](https://ai.google.dev/gemini-api/docs/pricing) again before each report. These rates do not assert the account's actual bill.
 - The selected paper's full reproduction: its industrial stream is not public. The project only reproduces a time-aware evaluation principle on the public ULB benchmark.

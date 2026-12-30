@@ -12,7 +12,7 @@ Use this to explain the work accurately. Replace the bracketed parts with what y
 - Why PR-AUC, precision, recall, false-positive rate, and review capacity matter under class imbalance.
 - What the MLP changed versus logistic regression in the recorded ULB run, including its higher fit time and different false-positive/miss trade-off.
 - How function calling constrains the agent to allowlisted local tools, and why retrieved evidence does not prove fraud.
-- Why phrase-based grounding/safety checks are smoke tests and can produce false negatives; describe the checker correction and rerun status honestly.
+- Why phrase-based grounding/safety checks are smoke tests and can produce false negatives; distinguish the corrected offline re-score (20/20 saved cases) from a fresh live rerun.
 - Why the NLP experiment measures financial sentence sentiment, not fraud detection.
 - What must change before deployment: approved data, human review, monitoring, privacy controls, fairness evaluation, and stakeholder acceptance.
 
@@ -22,8 +22,8 @@ Use this to explain the work accurately. Replace the bracketed parts with what y
 
 **What did you reproduce from the paper?** “I reproduced the time-aware evaluation principle on an available public benchmark. The original industrial stream and full experiment setting are not public, so this is partial reproduction, not a full replication.”
 
-**How did you evaluate the agent?** “I used four fixed synthetic cases, measured required-tool calls, evidence anchors and safety wording, and recorded latency/tokens. I repeated the suite five times. The original grounding score included checker false negatives, so I updated punctuation normalization and source tracking; the corrected score still needs a rerun.”
+**How did you evaluate the agent?** “I used four fixed synthetic cases, measured required-tool calls, evidence anchors and safety wording, and recorded latency/tokens. One five-repeat run had routing and safety at 1.00. The original grounding score included checker false negatives, so I corrected punctuation normalization and source tracking, then re-scored the same 20 saved generations offline: 20/20 passed. That is not a fresh live-generation rerun. I also completed one three-role live smoke run, with all three checks passing.”
 
-**What did you learn about fairness?** “The ULB dataset has no demographic fields, so I cannot make a protected-group fairness claim. I added optional group-wise diagnostics and confidence intervals for an approved dataset that contains a group field.”
+**What did you learn about fairness?** “The ULB dataset has no demographic fields, so its time-slice metrics are not protected-group fairness. I ran a separate methods exercise on the historical UCI German Credit data: the sex/status field was kept out of the model inputs and used to report selection, true-positive, and false-positive rates with Wilson intervals. That is not a PayPal fairness audit; it uses a small, old public sample and does not remove proxy effects.”
 
 **What would you do next with a real team?** “Agree on approved data and labels with risk/compliance, define temporal holdouts and review costs, validate subgroup and safety behavior with sufficient support, then add monitoring, human approval, rollback, and an audit trail before any production path.”

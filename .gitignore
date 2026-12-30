@@ -5,6 +5,7 @@ research/graph_ml_results.json
 research/nlp_model_comparison.json
 research/rl_review_queue_results.json
 research/elliptic_graph_results.json
+research/german_credit_fairness_results.json
 research/financial_nlp_model/
 research/checkpoints/
 *.py[cod]
