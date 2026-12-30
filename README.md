@@ -22,11 +22,12 @@ Requires Python 3.10 or later. No packages or virtual environment are needed.
 python app.py demo
 python app.py evaluate
 python app.py benchmark
+python app.py agent-evaluate
 python app.py sql-report --account BURST-00
 python app.py investigate TX-0042
 ```
 
-The demo prints an investigation and full synthetic-set summary. `benchmark` reports a chronological 70/30 holdout comparison of the combined evidence score, temporal-only ablation, graph-only ablation, and a simple amount-only baseline. Each method's threshold is selected on training data only. `evaluate` also reports scenario slices (isolated benign activity, coordinated rings, rapid pass-through, and outflow bursts), so aggregate scores cannot hide a missed generated pattern. `sql-report` demonstrates parameterized SQLite aggregate queries. `investigate` accepts a transaction ID from the generated demo set.
+The demo prints an investigation and full synthetic-set summary. `benchmark` reports a chronological 70/30 holdout comparison of the combined evidence score, temporal-only ablation, graph-only ablation, and a simple amount-only baseline. Each method's threshold is selected on training data only. `evaluate` also reports scenario slices (isolated benign activity, coordinated rings, rapid pass-through, and outflow bursts), so aggregate scores cannot hide a missed generated pattern. `agent-evaluate` makes three Gemini API calls and reports tool-routing, heuristic grounding/safety checks, latency, and token totals. API usage may incur provider charges; results are smoke-sized and are not a rigorous quality benchmark. `sql-report` demonstrates parameterized SQLite aggregate queries. `investigate` accepts a transaction ID from the generated demo set.
 
 ## Gemini function-calling + RAG demo
 
@@ -72,7 +73,7 @@ synthetic events -> temporal entity graph -> feature and evidence tools
                                              -> metrics + trace
 ```
 
-The deterministic review path runs offline and remains reproducible. The optional Gemini path uses the same local evidence, retrieval, and SQL tools, with the model restricted to choosing among an explicit allowlist. Offline benchmark metrics evaluate the risk scorer, not Gemini answer quality; an API-backed RAG/agent quality benchmark remains future work.
+The deterministic review path runs offline and remains reproducible. The optional Gemini path uses the same local evidence, retrieval, and SQL tools, with the model restricted to choosing among an explicit allowlist. Offline benchmark metrics evaluate the risk scorer. `agent-evaluate` separately measures a small set of Gemini tool-use and answer checks; it does not certify answer quality.
 
 ## Limits and next steps
 
