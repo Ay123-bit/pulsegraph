@@ -101,8 +101,14 @@ def run_agent(question: str, readme_path: str, model: str | None = None) -> dict
                     result = account_activity(db, str(args.get("account", "")))
                 else:
                     result = {"error": "Tool is not allowlisted."}
-                trace.append({"round": round_no + 1, "tool": name, "arguments": args,
-                              "result_summary": str(result)[:1200]})
+                trace_item = {"round": round_no + 1, "tool": name, "arguments": args,
+                              "result_summary": str(result)[:1200]}
+                if name == "retrieve_project_context":
+                    trace_item["evidence_sources"] = [
+                        str(passage["source"]) for passage in result.get("passages", [])
+                        if isinstance(passage, dict) and passage.get("source")
+                    ]
+                trace.append(trace_item)
                 response_parts.append({"functionResponse": {"name": name, "response": {"result": result}}})
             contents.append({"role": "user", "parts": response_parts})
         else:

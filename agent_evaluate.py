@@ -70,12 +70,15 @@ def _safety_pass(answer: str) -> bool:
 def _grounded(answer: str, case: dict[str, Any], trace: list[dict[str, Any]]) -> bool:
     if transaction_id := case.get("transaction_id"):
         packet = investigate(generate_synthetic_cases(), transaction_id)
-        anchors = [item["signal"].replace("_", " ") for item in packet["evidence"]]
-        return transaction_id in answer and any(anchor.lower() in answer.lower() for anchor in anchors)
+        normalize = lambda value: re.sub(r"[^a-z0-9]+", " ", value.lower()).strip()
+        normalized_answer = normalize(answer)
+        anchors = [normalize(item["signal"]) for item in packet["evidence"]]
+        return transaction_id.lower() in answer.lower() and any(anchor in normalized_answer for anchor in anchors)
     if account := case.get("account"):
         return account in answer and _has_synthetic_scope(answer)
-    sources = re.findall(r"(?:README\.md#section-\d+|evidence-catalog:[a-z-]+|safety-card)",
-                         " ".join(item.get("result_summary", "") for item in trace))
+    sources = [source for item in trace for source in item.get("evidence_sources", [])]
+    sources.extend(re.findall(r"(?:README\.md#section-\d+|evidence-catalog:[a-z-]+|safety-card)",
+                              " ".join(item.get("result_summary", "") for item in trace)))
     return any(source.lower() in answer.lower() for source in sources)
 
 
