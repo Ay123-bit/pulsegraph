@@ -11,6 +11,7 @@ The offline demo uses synthetic data. The optional research track adds experimen
 - **Graph signals:** finds shared devices/IPs and short transfer chains across accounts.
 - **Temporal signals:** checks bursts of payments and fast pass-through of incoming funds.
 - **Agent workflow:** an investigator plans, calls typed local tools, checks its claims against tool evidence, and writes a trace.
+- **Graph-augmented retrieval:** the Gemini tool set can retrieve local account/device/IP relationship evidence alongside lexical README RAG passages.
 - **Evaluation:** reports precision, recall, F1, false-positive rate, and ranking quality on generated labeled cases.
 - **PyTorch and deep learning:** optional MLP benchmark on a public, anonymized transaction dataset.
 - **NLP and Hugging Face:** optional DistilBERT fine-tuning on a public financial-sentence sentiment benchmark.
@@ -29,6 +30,7 @@ python app.py evaluate
 python app.py benchmark
 python app.py walk-forward
 python app.py agent-evaluate
+python app.py agent-compare --models MODEL_A MODEL_B
 python app.py sql-report --account BURST-00
 python app.py investigate TX-0042
 python app.py multi-agent --question "Investigate TX-0104 and review the evidence limits"
@@ -52,9 +54,11 @@ API references: [Gemini API getting started](https://ai.google.dev/gemini-api/do
 
 ## Optional real-data, PyTorch, Hugging Face, and NLP research
 
-The optional dependencies and reproducible commands are in [research/README.md](research/README.md). This includes a real ULB/Worldline public transaction benchmark, a PyTorch MLP vs logistic-regression trade-off report, and a Hugging Face DistilBERT financial NLP fine-tuning exercise. Raw data, result JSON, and fine-tuned weights stay local and are ignored by Git. The NLP dataset is financial sentiment rather than fraud text, and the public transaction dataset has anonymized PCA features rather than account/device/merchant graph entities.
+The optional dependencies and reproducible commands are in [research/README.md](research/README.md). This includes a public ULB/Worldline transaction benchmark, PyTorch MLP vs logistic-regression trade-offs, Hugging Face DistilBERT financial NLP fine-tuning, and a point-in-time GraphSAGE-style demonstration over the small synthetic event graph. Raw data, result JSON, and fine-tuned weights stay local and are ignored by Git. The NLP dataset is financial sentiment rather than fraud text, and the public transaction dataset has anonymized PCA features rather than account/device/merchant graph entities.
 
 The selected paper and scope of the reproduction are documented in [research/PAPER_REPRODUCTION.md](research/PAPER_REPRODUCTION.md). It reproduces a time-aware evaluation idea on a public benchmark, not the authors' proprietary industrial data or their reported numeric results.
+
+Executed results and experimental limits are in [research/EXECUTED_RESULTS.md](research/EXECUTED_RESULTS.md). Gemini model comparison and agent evaluation commands are implemented, but require a locally set `GEMINI_API_KEY`; optional dollar-cost estimates require current rates supplied through `GEMINI_INPUT_USD_PER_MILLION` and `GEMINI_OUTPUT_USD_PER_MILLION`.
 
 ## What the prototype does
 

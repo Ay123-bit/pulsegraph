@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import time
 from pathlib import Path
 
@@ -14,6 +15,8 @@ import numpy as np
 import torch
 from datasets import load_dataset
 from sklearn.metrics import accuracy_score, f1_score
+# Force the intended PyTorch backend even when TensorFlow/Keras is installed globally.
+os.environ.setdefault("USE_TF", "0")
 from transformers import (AutoModelForSequenceClassification, AutoTokenizer,
                           Trainer, TrainingArguments)
 
@@ -24,7 +27,8 @@ def main() -> None:
     parser.add_argument("--epochs", type=float, default=3)
     parser.add_argument("--output-dir", default="research/financial_nlp_model")
     args = parser.parse_args()
-    dataset = load_dataset("financial_phrasebank", "sentences_allagree")["train"].train_test_split(
+    dataset = load_dataset("takala/financial_phrasebank", "sentences_allagree",
+                           trust_remote_code=True)["train"].train_test_split(
         test_size=.2, seed=17, stratify_by_column="label")
     tokenizer = AutoTokenizer.from_pretrained(args.model)
     def tokenize(batch):

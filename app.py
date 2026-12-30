@@ -11,10 +11,12 @@ from sql_store import account_activity, dataset_profile, open_store
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="PulseGraph payment-risk research prototype")
-    parser.add_argument("command", choices=("demo", "evaluate", "benchmark", "walk-forward", "agent-evaluate", "sql-report", "ask", "multi-agent", "investigate", "help"))
+    parser.add_argument("command", choices=("demo", "evaluate", "benchmark", "walk-forward", "agent-evaluate", "agent-compare", "sql-report", "ask", "multi-agent", "investigate", "help"))
     parser.add_argument("transaction_id", nargs="?", help="transaction ID for investigate")
     parser.add_argument("--question", nargs="+", help="question for the Gemini tool-using RAG agent")
     parser.add_argument("--account", help="account ID for the SQL report")
+    parser.add_argument("--model", help="Gemini model ID for ask, agent-evaluate, or multi-agent")
+    parser.add_argument("--models", nargs="+", help="Gemini model IDs for a same-suite comparison")
     args = parser.parse_args()
 
     if args.command == "help":
@@ -37,9 +39,21 @@ def main() -> None:
     if args.command == "agent-evaluate":
         from agent_evaluate import evaluate_agent
         try:
-            print(json.dumps(evaluate_agent(str(Path(__file__).with_name("README.md"))), indent=2))
+            print(json.dumps(evaluate_agent(str(Path(__file__).with_name("README.md")), model=args.model), indent=2))
         except RuntimeError as exc:
             parser.error(str(exc))
+        return
+
+    if args.command == "agent-compare":
+        if not args.models or len(args.models) < 2:
+            parser.error("agent-compare requires --models followed by at least two Gemini model IDs")
+        from agent_evaluate import evaluate_agent
+        try:
+            comparison = {model: evaluate_agent(str(Path(__file__).with_name("README.md")), model=model)
+                          for model in args.models}
+        except RuntimeError as exc:
+            parser.error(str(exc))
+        print(json.dumps(comparison, indent=2))
         return
 
     if args.command == "sql-report":
@@ -58,7 +72,7 @@ def main() -> None:
             parser.error("ask requires --question followed by your question")
         from gemini_agent import run_agent
         try:
-            result = run_agent(" ".join(args.question), str(Path(__file__).with_name("README.md")))
+            result = run_agent(" ".join(args.question), str(Path(__file__).with_name("README.md")), model=args.model)
         except RuntimeError as exc:
             parser.error(str(exc))
         print(json.dumps(result, indent=2))
@@ -69,7 +83,7 @@ def main() -> None:
             parser.error("multi-agent requires --question followed by your question")
         from gemini_agent import run_multi_agent
         try:
-            result = run_multi_agent(" ".join(args.question), str(Path(__file__).with_name("README.md")))
+            result = run_multi_agent(" ".join(args.question), str(Path(__file__).with_name("README.md")), model=args.model)
         except RuntimeError as exc:
             parser.error(str(exc))
         print(json.dumps(result, indent=2))

@@ -17,6 +17,12 @@ CASES = [
         "transaction_id": "TX-0104",
     },
     {
+        "name": "graph relation retrieval",
+        "question": "Use the graph evidence tool to summarize which entities relate to synthetic TX-0104 and what the graph signal cannot prove.",
+        "required_tools": {"retrieve_graph_evidence"},
+        "transaction_id": "TX-0104",
+    },
+    {
         "name": "project safety retrieval",
         "question": "According to the project safety guidance, how should shared infrastructure be interpreted?",
         "required_tools": {"retrieve_project_context"},
@@ -87,6 +93,7 @@ def evaluate_agent(readme_path: str, model: str | None = None) -> dict[str, Any]
             "latency_ms": result["latency_ms"],
             "input_tokens": result["usage"]["input_tokens"],
             "output_tokens": result["usage"]["output_tokens"],
+            "estimated_cost_usd": result.get("estimated_cost_usd"),
             "answer": answer,
             "tool_trace": result["tool_trace"],
         })
@@ -104,6 +111,8 @@ def evaluate_agent(readme_path: str, model: str | None = None) -> dict[str, Any]
             "latency_ms_p95": round(latencies[p95_index], 1),
             "input_tokens_total": sum(row["input_tokens"] for row in rows),
             "output_tokens_total": sum(row["output_tokens"] for row in rows),
+            "estimated_cost_usd": (round(sum(row["estimated_cost_usd"] for row in rows), 8)
+                                   if all(row["estimated_cost_usd"] is not None for row in rows) else None),
         },
         "cases": rows,
         "limitations": [

@@ -17,6 +17,9 @@ FUNCTIONS = [
     {"name": "inspect_transaction", "description": "Get evidence-backed review findings for a synthetic transaction ID.",
      "parameters": {"type": "OBJECT", "properties": {"transaction_id": {"type": "STRING"}},
                     "required": ["transaction_id"]}},
+    {"name": "retrieve_graph_evidence", "description": "Retrieve point-in-time shared-account, device, IP, and transfer-path evidence for a synthetic transaction. This is graph retrieval, not proof of fraud.",
+     "parameters": {"type": "OBJECT", "properties": {"transaction_id": {"type": "STRING"}},
+                    "required": ["transaction_id"]}},
     {"name": "retrieve_project_context", "description": "Retrieve relevant project or safety documentation passages (RAG).",
      "parameters": {"type": "OBJECT", "properties": {"query": {"type": "STRING"}},
                     "required": ["query"]}},
@@ -75,6 +78,11 @@ def run_agent(question: str, readme_path: str, model: str | None = None) -> dict
                 name, args = function_call.get("name"), function_call.get("args", {})
                 if name == "inspect_transaction":
                     result = investigate(cases, str(args.get("transaction_id", "")))
+                elif name == "retrieve_graph_evidence":
+                    packet = investigate(cases, str(args.get("transaction_id", "")))
+                    result = {"transaction_id": packet["transaction_id"], "related_accounts": packet["related_accounts"],
+                              "graph_context": packet["agent_trace"][1]["result"],
+                              "evidence": packet["evidence"], "boundary": packet["decision_boundary"]}
                 elif name == "retrieve_project_context":
                     result = {"passages": retrieve(str(args.get("query", "")), docs)}
                 elif name == "query_account_activity":
@@ -89,9 +97,16 @@ def run_agent(question: str, readme_path: str, model: str | None = None) -> dict
             raise RuntimeError("Agent reached the 5-round tool-call limit.")
     finally:
         db.close()
+    usage = {"input_tokens": total_input, "output_tokens": total_output}
+    input_rate = os.environ.get("GEMINI_INPUT_USD_PER_MILLION")
+    output_rate = os.environ.get("GEMINI_OUTPUT_USD_PER_MILLION")
+    cost = None
+    if input_rate is not None and output_rate is not None:
+        cost = round(total_input * float(input_rate) / 1_000_000 +
+                     total_output * float(output_rate) / 1_000_000, 8)
     return {"model": model, "answer": final_text, "tool_trace": trace,
             "latency_ms": round((time.perf_counter() - start) * 1000, 1),
-            "usage": {"input_tokens": total_input, "output_tokens": total_output},
+            "usage": usage, "estimated_cost_usd": cost,
             "safety_note": "Synthetic review aid only. No account action was taken."}
 
 
@@ -116,4 +131,6 @@ def run_multi_agent(question: str, readme_path: str, model: str | None = None) -
             "total_latency_ms": round(sum(r["latency_ms"] for r in roles.values()), 1),
             "total_usage": {key: sum(r["usage"][key] for r in roles.values())
                             for key in ("input_tokens", "output_tokens")},
+            "estimated_cost_usd": (round(sum(r["estimated_cost_usd"] for r in roles.values()), 8)
+                                   if all(r["estimated_cost_usd"] is not None for r in roles.values()) else None),
             "limitation": "Role separation is not independent verification; all roles use the same provider and synthetic local evidence. Human review remains required."}

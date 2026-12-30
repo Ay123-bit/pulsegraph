@@ -1,6 +1,9 @@
 __pycache__/
 data/
 research/real_data_results.json
+research/graph_ml_results.json
+research/nlp_model_comparison.json
+research/rl_review_queue_results.json
 research/financial_nlp_model/
 research/checkpoints/
 *.py[cod]
