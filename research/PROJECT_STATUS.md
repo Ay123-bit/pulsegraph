@@ -6,7 +6,7 @@ This is a traceability guide for a portfolio prototype, not a hiring score or ev
 |---|---|---|
 | LLM application, multi-step tool use, function calling, RAG | Implemented | Gemini agent calls local investigation, graph-evidence, SQL, and project-context tools. The document retriever is lexical RAG, not vector retrieval. |
 | Multi-agent workflow | Implemented; live run pending | Three sequential investigator, evidence-reviewer, and safety-reviewer roles plus a fixed-case `multi-agent-evaluate` command. The owner’s last live attempt received provider HTTP 503; transient retry is now built in. |
-| Quality, reliability, safety, latency, and cost evaluation | Implemented; corrected-grounding rerun pending | Four fixed cases, repeats, per-repeat and aggregate metrics, latency/tokens/retry counts, and optional estimated cost. The owner’s 5-repeat run measured routing 1.00, safety 1.00, grounding 0.85. The three grounding misses were checker false negatives (hyphen/underscore names and a truncated citation trace); the checker was fixed after that run, so rerun before reporting a corrected grounding score. A paid Standard-tier estimate from the run's tokens is **$0.02209** at the official Gemini 3.5 Flash-Lite list rates checked 2026-12-30; actual billing may be $0 on Free tier. |
+| Quality, reliability, safety, latency, and cost evaluation | Implemented; corrected checker verified on saved run | Four fixed cases, repeats, per-repeat and aggregate metrics, latency/tokens/retry counts, and optional estimated cost. The owner’s 5-repeat run measured routing 1.00, safety 1.00, grounding 0.85 with the earlier checker. I re-scored the same 20 saved answers offline after fixing two formatting misses and full-source trace truncation: 20/20 grounding passes. This uses saved generations plus source labels reconstructed from their queries/current README; it is not a fresh model run. A paid Standard-tier estimate from the run's tokens is **$0.02209** at the official Gemini 3.5 Flash-Lite list rates checked 2026-12-30; actual billing may be $0 on Free tier. |
 | Applied research, paper reproduction, experiments, ablations, write-up | Partial | Public-data time-aware evaluation and written deviations/results are included. Full reproduction is blocked by the selected paper’s unavailable industrial stream. No publication or patent is claimed. |
 | Prompt/model trade-offs and fine-tuning | Partly measured; comparisons pending | Public ULB data: logistic regression vs PyTorch MLP; Financial PhraseBank: one-epoch DistilBERT fine-tune. DistilBERT-vs-Gemini and Gemini-vs-Gemini scripts exist but have not produced recorded comparison results. |
 | Structured/unstructured data with Python and SQL | Implemented | Python scripts train/evaluate on a public transaction CSV and Financial PhraseBank; SQLite tools provide parameterized aggregates. No private payment data is included. |
@@ -20,7 +20,7 @@ This is a traceability guide for a portfolio prototype, not a hiring score or ev
 
 ## Owner-run steps for the pending measurements
 
-Run from `outputs/pulsegraph` after setting the replacement key in PowerShell (never paste it into chat or commit it):
+For a fresh live confirmation, run from `outputs/pulsegraph` after setting the replacement key in PowerShell (never paste it into chat or commit it):
 
 ```powershell
 $env:GEMINI_INPUT_USD_PER_MILLION = "0.30"
