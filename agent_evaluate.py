@@ -103,6 +103,7 @@ def evaluate_agent(readme_path: str, model: str | None = None, repeat: int = 1) 
                 "input_tokens": result["usage"]["input_tokens"],
                 "output_tokens": result["usage"]["output_tokens"],
                 "estimated_cost_usd": result.get("estimated_cost_usd"),
+                "api_retry_attempts": result.get("api_retry_attempts", 0),
                 "answer": answer,
                 "tool_trace": result["tool_trace"],
             })
@@ -136,6 +137,7 @@ def evaluate_agent(readme_path: str, model: str | None = None, repeat: int = 1) 
             "latency_ms_p95": round(latencies[p95_index], 1),
             "input_tokens_total": sum(row["input_tokens"] for row in rows),
             "output_tokens_total": sum(row["output_tokens"] for row in rows),
+            "api_retry_attempts_total": sum(row["api_retry_attempts"] for row in rows),
             "estimated_cost_usd": (round(sum(row["estimated_cost_usd"] for row in rows), 8)
                                    if all(row["estimated_cost_usd"] is not None for row in rows) else None),
         },

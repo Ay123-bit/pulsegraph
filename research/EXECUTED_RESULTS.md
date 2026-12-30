@@ -25,6 +25,8 @@ The two-layer GraphSAGE-style model trained on the 196 synthetic PulseGraph even
 
 Two four-case runs against `gemini-3.5-flash-lite` were provided by the project owner. The first showed routing **1.00**, grounding **1.00**, and safety **0.75**; the one safety miss was a checker false negative because the answer used “human review” and “never as proof.” After expanding the checker to cover these common paraphrases, a new run showed routing **1.00**, grounding **1.00**, safety **1.00**, latency p50 **7,210.8 ms**, p95 **16,333.2 ms**, 5,366 input tokens, and 1,163 output tokens. Cost remained null because per-million-token rates were not configured. Each result is one run of four synthetic cases; it is not a statistically reliable quality or latency benchmark.
 
+A later attempt at five repetitions and a three-role run received Gemini HTTP **503 UNAVAILABLE** responses during high demand. No result was recorded for those attempts. The client now retries transient HTTP 429/500/502/503/504 responses at most twice per call with bounded delays; future runs may still fail if the provider remains unavailable.
+
 ## Not run in this snapshot
 
 - Repeated agent runs (`--repeat`), same-suite comparison across multiple Gemini models, the DistilBERT-vs-Gemini comparison, and the three-role workflow have code but no recorded results yet. These require the owner's Gemini API environment and can incur API charges.
