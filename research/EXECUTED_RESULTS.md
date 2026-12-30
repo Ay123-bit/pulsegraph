@@ -17,6 +17,8 @@ The MLP improved PR-AUC and F1 in this one test window while logistic regression
 
 Fine-tuned `distilbert-base-uncased` for one epoch on Financial PhraseBank `sentences_allagree`, seed 17, with an 80/20 stratified split (1,811 train, 453 held out). CPU training took about 132 seconds. Held-out accuracy was **0.905** and macro-F1 **0.881**. This is financial sentence sentiment, not fraud detection or transaction narrative classification. One split and one epoch are only a baseline.
 
+The project owner also ran the same fine-tuning script for **3 epochs** (seed 17): eval loss **0.1451**, accuracy **0.9581**, macro-F1 **0.9419**, training time **334.08 s**, and evaluation time **6.39 s**. This remains a small three-class financial-sentiment task, not transaction descriptions or fraud labels; it is a single split and does not establish deployment quality.
+
 ## Synthetic graph-learning demonstration
 
 The two-layer GraphSAGE-style model trained on the 196 synthetic PulseGraph events with chronological 70/15/15 train/validation/test partitions. Edges connect a transaction to earlier transactions sharing account, device, or IP. Test precision **1.000**, recall **0.833**, F1 **0.909**, PR-AUC **0.959**, ROC-AUC **0.965**. Only 30 test nodes and 12 positive nodes were present; the result demonstrates code flow, not real-data graph performance.
