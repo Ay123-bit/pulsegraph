@@ -13,6 +13,8 @@ Source: the ULB/Worldline credit-card fraud benchmark, 284,807 anonymized transa
 
 The MLP improved PR-AUC and F1 in this one test window while logistic regression had higher ROC-AUC and trained faster. Both selected a 0.99 threshold; the MLP produced 17 false positives and 20 missed frauds among 56,962 test transactions, while logistic regression produced 54 false positives and 16 misses. This is one chronological split, with only 75 positives in the test window. It does not establish stable model superiority or an operational threshold.
 
+An additional test-split diagnostic grouped ULB records into six-hour elapsed-time buckets. Only two buckets appeared in the final holdout. Logistic regression recall was **0.870** with **0.100%** false-positive rate in bucket 6 (23 positive examples), and **0.750** with **0.093%** false-positive rate in bucket 7 (52 positives). The PyTorch MLP recall was **0.783** and **0.712**, with false-positive rates **0.036%** and **0.028%**, respectively. Wilson 95% intervals are included in the ignored local JSON output. This is a temporal operational-slice diagnostic, not a protected-group fairness audit. The small positive supports leave substantial uncertainty.
+
 ## Financial NLP fine-tuning
 
 Fine-tuned `distilbert-base-uncased` for one epoch on Financial PhraseBank `sentences_allagree`, seed 17, with an 80/20 stratified split (1,811 train, 453 held out). CPU training took about 132 seconds. Held-out accuracy was **0.905** and macro-F1 **0.881**. This is financial sentence sentiment, not fraud detection or transaction narrative classification. One split and one epoch are only a baseline.
@@ -24,6 +26,17 @@ The owner then compared the saved fine-tuned DistilBERT and `gemini-3.5-flash-li
 ## Synthetic graph-learning demonstration
 
 The two-layer GraphSAGE-style model trained on the 196 synthetic PulseGraph events with chronological 70/15/15 train/validation/test partitions. Edges connect a transaction to earlier transactions sharing account, device, or IP. Test precision **1.000**, recall **0.833**, F1 **0.909**, PR-AUC **0.959**, ROC-AUC **0.965**. Only 30 test nodes and 12 positive nodes were present; the result demonstrates code flow, not real-data graph performance.
+
+## Elliptic++ public transaction graph benchmark
+
+Downloaded the official public Elliptic++ transaction feature, class, and edge CSVs locally (raw files are ignored by Git). The benchmark contains **203,769** transactions, of which **46,564** have known licit/illicit labels; the other **157,205** are unlabeled and excluded from supervised metrics. It uses 93 local features and a chronological split over 49 time steps (29 train, 10 validation, 10 test; 26,381 / 8,999 / 11,184 labeled rows). Threshold was selected on validation only.
+
+| Test model | Precision | Recall | F1 | PR-AUC | ROC-AUC |
+|---|---:|---:|---:|---:|---:|
+| Local transaction features | 0.205 | 0.645 | 0.311 | 0.147 | 0.800 |
+| Local features + mean incoming-neighbor features | 0.154 | 0.651 | 0.249 | 0.139 | 0.787 |
+
+The source edges are within coarse time-step buckets (the strictly-earlier filter yielded zero edges). The experiment therefore uses directed incoming neighbor features from the same or earlier bucket, without using neighbor labels. This is a transductive, offline graph-feature comparison, not strict real-time evaluation. On this split the graph feature did **not** improve PR-AUC or F1. The dataset is public Bitcoin blockchain data, not PayPal or card-payment data; the result is a completed real-graph experiment, not evidence of PayPal fraud performance or a GNN result.
 
 ## Gemini agent smoke runs (user-provided)
 
@@ -38,7 +51,7 @@ A later attempt at five repetitions and a three-role run received Gemini HTTP **
 ## Not run in this snapshot
 
 - Same-suite comparison across multiple Gemini models and the three-role workflow still have code but no recorded successful results. These require the owner's Gemini API environment and can incur API charges. The DistilBERT-vs-Gemini comparison is recorded above on only 16 sentences.
-- The optional Elliptic++ graph benchmark requires three CSVs downloaded by the user; it has not been run here. The group-disaggregated ULB metrics require a data-use-approved group column; the public CSV has none.
+- A successful multi-agent provider run and a Gemini-vs-Gemini comparison are still unrecorded. They require the project owner's API environment and can incur charges.
+- A protected-group fairness audit still requires an approved dataset with protected-group labels; neither public ULB data nor Elliptic++ provides the needed PayPal-approved population/labels. Temporal slices are not a fairness audit.
 - To have future CLI runs calculate a paid-standard list-price estimate, set `GEMINI_INPUT_USD_PER_MILLION=0.30` and `GEMINI_OUTPUT_USD_PER_MILLION=2.50` for `gemini-3.5-flash-lite`; check [current pricing](https://ai.google.dev/gemini-api/docs/pricing) again before each report. These rates do not assert the account's actual bill.
-- A fair or robust subgroup audit: the public table has no demographic or protected-group fields, and the generated graph scenarios are not suitable for such claims.
 - The selected paper's full reproduction: its industrial stream is not public. The project only reproduces a time-aware evaluation principle on the public ULB benchmark.

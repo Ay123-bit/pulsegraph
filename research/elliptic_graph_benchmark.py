@@ -1,8 +1,9 @@
 """Leakage-aware, chronological graph feature benchmark for Elliptic++ CSVs.
 
 The three source CSV files are user-downloaded and stay local. The graph model
-adds only the mean local features of direct predecessors from earlier time
-steps, then compares that representation with the same tabular baseline.
+adds mean local features from direct incoming neighbors whose time step is no
+later than the target's. Elliptic++ time steps are coarse buckets; many edges
+connect transactions in the same bucket. Labels are never neighbor features.
 """
 from __future__ import annotations
 
@@ -88,7 +89,7 @@ def main() -> None:
     dst_ids = edges[target_col].to_numpy()
     for src_id, dst_id in zip(src_ids, dst_ids):
         src, dst = id_to_row.get(src_id), id_to_row.get(dst_id)
-        if src is not None and dst is not None and times[src] < times[dst]:
+        if src is not None and dst is not None and times[src] <= times[dst]:
             predecessor_rows[dst].append(src)
     neighbor_x = np.zeros_like(x)
     for row, neighbors in enumerate(predecessor_rows):
@@ -111,7 +112,7 @@ def main() -> None:
         raise SystemExit("A time split lacks both known classes; inspect available class/time coverage.")
 
     outputs = {}
-    for name, matrix in (("local_features", x), ("local_plus_prior_neighbor_mean", np.concatenate([x, neighbor_x], axis=1))):
+    for name, matrix in (("local_features", x), ("local_plus_same_or_prior_neighbor_mean", np.concatenate([x, neighbor_x], axis=1))):
         model = make_pipeline(SimpleImputer(), StandardScaler(),
                               LogisticRegression(class_weight="balanced", max_iter=1000, random_state=17))
         started = time.perf_counter()
@@ -128,13 +129,13 @@ def main() -> None:
     result = {"dataset": "Elliptic++ transaction graph; public labeled blockchain research dataset",
               "rows": len(merged), "known_labeled_rows": int(labeled.sum()),
               "unknown_unlabeled_rows": int((~labeled).sum()), "positive_class": "class 1 (illicit label in source)",
-              "local_feature_count": len(local_cols), "prior_time_edges_used": sum(map(len, predecessor_rows)),
+              "local_feature_count": len(local_cols), "same_or_prior_directed_edges_used": sum(map(len, predecessor_rows)),
               "split": {"policy": "chronological time-step 60/20/20; validation threshold only",
                         "train_time_steps": train_cut, "validation_time_steps": val_cut-train_cut,
                         "test_time_steps": len(unique_steps)-val_cut,
                         "train_rows": int(train.sum()), "validation_rows": int(validation.sum()), "test_rows": int(test.sum())},
               "models": outputs,
-              "caveat": "Public Bitcoin graph is real-world blockchain data, not PayPal/customer data. Labels are source annotations, unknown labels are excluded, and results do not transfer to card payments. The local-plus-prior-neighbor mean is a graph feature baseline, not a GNN."}
+              "caveat": "Public Bitcoin graph is real-world blockchain data, not PayPal/customer data. Labels are source annotations, unknown labels are excluded, and results do not transfer to card payments. The local-plus-same-or-prior-neighbor mean is a graph feature baseline, not a GNN. Time steps are coarse buckets, so same-step neighbors are included; this uses unlabeled features only and is not a strict within-step online evaluation."}
     output = Path(args.output)
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(json.dumps(result, indent=2), encoding="utf-8")

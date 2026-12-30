@@ -52,6 +52,8 @@ def main() -> None:
     parser.add_argument("--csv", default="data/creditcard.csv")
     parser.add_argument("--epochs", type=int, default=20)
     parser.add_argument("--group-column", help="optional approved group column for local test-split diagnostics")
+    parser.add_argument("--time-bucket-diagnostics", action="store_true",
+                        help="report test metrics across six-hour elapsed-time buckets (not protected groups)")
     parser.add_argument("--output", default="research/real_data_results.json")
     args = parser.parse_args()
     frame = pd.read_csv(args.csv)
@@ -65,8 +67,13 @@ def main() -> None:
         raise SystemExit("Class must contain binary labels 0/1.")
     if args.group_column and args.group_column not in frame.columns:
         raise SystemExit(f"Group column not found: {args.group_column}")
+    if args.group_column and args.time_bucket_diagnostics:
+        raise SystemExit("Choose either --group-column or --time-bucket-diagnostics.")
     group_values = (frame[args.group_column].fillna("unknown").astype(str).to_numpy()
                     if args.group_column else None)
+    if args.time_bucket_diagnostics:
+        elapsed_time = pd.to_numeric(frame["Time"], errors="coerce").fillna(-1).to_numpy()
+        group_values = np.floor_divide(np.maximum(elapsed_time, 0), 6 * 60 * 60).astype(str)
     n = len(y)
     train_end, val_end = int(n * .60), int(n * .80)
     if min(y[:train_end].sum(), y[train_end:val_end].sum(), y[val_end:].sum()) == 0:
@@ -157,8 +164,12 @@ def main() -> None:
               "fraud_rate": float(y.mean()), "split": {"train": train_end, "validation": val_end-train_end,
               "test": n-val_end, "policy": "chronological source-order 60/20/20"},
               "feature_note": "V1-V28 are anonymized PCA components; real merchant/account/device identifiers are absent.",
-              "group_diagnostics_note": ("Exploratory test-split metrics only; group column is not a feature and this is not a fairness certification."
-                                         if args.group_column else "Not run: no approved group column was supplied."),
+              "group_diagnostics_note": (
+                  "Exploratory test-split group metrics only; group column is excluded from model features. Not a fairness certification."
+                  if args.group_column else
+                  "Six-hour elapsed-time cohort metrics only; this is an operational slice, not protected-group fairness."
+                  if args.time_bucket_diagnostics else
+                  "Not run: no approved group column or time-bucket option was supplied."),
               "models": results, "caveat": "Public benchmark research only; not representative of current PayPal traffic or an operational threshold."}
     output = Path(args.output); output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(json.dumps(report, indent=2), encoding="utf-8")
