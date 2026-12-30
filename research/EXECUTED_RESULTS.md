@@ -54,11 +54,20 @@ For a **paid Standard-tier estimate** using Google's Gemini 3.5 Flash-Lite rates
 
 A later attempt at five repetitions and a three-role run received Gemini HTTP **503 UNAVAILABLE** responses during high demand. No result was recorded for those attempts. The client now retries transient HTTP 429/500/502/503/504 responses at most twice per call with bounded delays; future runs may still fail if the provider remains unavailable.
 
-The owner subsequently completed one live three-role multi-agent smoke run on the fixed synthetic case `TX-0104` using `gemini-3.5-flash-lite`. Investigator tool routing, evidence grounding, and safety review all passed. Total latency was **20,365 ms**, with **5,238 input** and **1,118 output tokens**, and no API retries. The CLI reported cost as null because rates were not configured. At the paid Standard-tier rates above, the list-price estimate is **$0.00437 USD**; actual billing may be $0 on Free tier. This is one fixed case, and the three roles share one provider, so it is not independent verification or a broad reliability benchmark. The pasted run log ends at the command for a Gemini-vs-Gemini comparison and contains no comparison output, so that result remains pending.
+The owner subsequently completed one live three-role multi-agent smoke run on the fixed synthetic case `TX-0104` using `gemini-3.5-flash-lite`. Investigator tool routing, evidence grounding, and safety review all passed. Total latency was **20,365 ms**, with **5,238 input** and **1,118 output tokens**, and no API retries. The CLI reported cost as null because rates were not configured. At the paid Standard-tier rates above, the list-price estimate is **$0.00437 USD**; actual billing may be $0 on Free tier. This is one fixed case, and the three roles share one provider, so it is not independent verification or a broad reliability benchmark. A subsequent same-suite two-model comparison is recorded below.
+
+The owner later ran the same four fixed agent cases once on two Gemini models:
+
+| Model | Tool routing | Grounding | Safety scope | p50 latency | p95 latency | Input/output tokens | Retries | Paid Standard list-price estimate |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| `gemini-3.5-flash-lite` | 1.00 | 1.00 | 1.00 | 10,631.5 ms | 16,471.4 ms | 7,040 / 1,191 | 1 | $0.00509 |
+| `gemini-3.1-flash-lite` | 1.00 | 0.75 | 1.00 | 3,292.8 ms | 3,968.2 ms | 4,432 / 1,206 | 0 | $0.00292 |
+
+The `gemini-3.1-flash-lite` grounding miss was the `project safety retrieval` case; its answer did not satisfy the current heuristic anchor check. Both models passed all four tool-routing cases and safety-scope checks. Paid Standard-tier estimates use the official per-million-token rates checked on 2026-12-30: $0.30 input / $2.50 output for Gemini 3.5 Flash-Lite and $0.25 input / $1.50 output for Gemini 3.1 Flash-Lite. Actual account billing may be $0 on Free tier; the CLI output itself left estimated cost null because prices were not configured. See [Google Gemini API pricing](https://ai.google.dev/gemini-api/docs/pricing). This is one repetition over four synthetic cases, so the lower measured latency does not establish that one model is generally better, and the grounding result is a small heuristic smoke check.
 
 ## Not run in this snapshot
 
-- A Gemini-vs-Gemini same-suite comparison still has no recorded output. The one-case multi-agent workflow run is recorded above. Both use the owner's API environment and may incur API charges.
+- A same-suite Gemini-vs-Gemini comparison is recorded above for one repetition. More repetitions would be needed for a more stable latency/reliability comparison. The one-case multi-agent workflow run is also recorded above. These API runs can incur provider charges.
 - A PayPal-relevant protected-group audit still requires approved data and policy-owner definitions; the public UCI fairness-methods exercise above is not a PayPal fairness audit. Temporal slices are not a fairness audit.
 - A public credit fairness-methods exercise is recorded above, but an audit on PayPal-relevant/current approved data and any fairness sign-off remain pending.
 - To have future CLI runs calculate a paid-standard list-price estimate, set `GEMINI_INPUT_USD_PER_MILLION=0.30` and `GEMINI_OUTPUT_USD_PER_MILLION=2.50` for `gemini-3.5-flash-lite`; check [current pricing](https://ai.google.dev/gemini-api/docs/pricing) again before each report. These rates do not assert the account's actual bill.

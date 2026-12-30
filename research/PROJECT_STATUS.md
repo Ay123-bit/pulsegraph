@@ -8,7 +8,7 @@ This is a traceability guide for a portfolio prototype, not a hiring score or ev
 | Multi-agent workflow | Implemented; one live smoke run completed | Three sequential investigator, evidence-reviewer, and safety-reviewer roles. The owner completed one fixed-case run: tool routing, grounding, and safety all passed; latency 20.4 s; 5,238 input / 1,118 output tokens; no retries. One case is only a smoke check, and all roles use the same provider, so they are not independent reviewers. |
 | Quality, reliability, safety, latency, and cost evaluation | Implemented; corrected checker verified on saved run | Four fixed cases, repeats, per-repeat and aggregate metrics, latency/tokens/retry counts, and optional estimated cost. The owner’s 5-repeat run measured routing 1.00, safety 1.00, grounding 0.85 with the earlier checker. I re-scored the same 20 saved answers offline after fixing two formatting misses and full-source trace truncation: 20/20 grounding passes. This uses saved generations plus source labels reconstructed from their queries/current README; it is not a fresh model run. A paid Standard-tier estimate from the run's tokens is **$0.02209** at the official Gemini 3.5 Flash-Lite list rates checked 2026-12-30; actual billing may be $0 on Free tier. |
 | Applied research, paper reproduction, experiments, ablations, write-up | Partial | Public-data time-aware evaluation and written deviations/results are included. Full reproduction is blocked by the selected paper’s unavailable industrial stream. No publication or patent is claimed. |
-| Prompt/model trade-offs and fine-tuning | Partly measured; one comparison recorded | Public ULB data: logistic regression vs PyTorch MLP; owner also ran a three-epoch Financial PhraseBank DistilBERT fine-tune (accuracy 0.9581, macro-F1 0.9419). A same-16-sentence DistilBERT-vs-Gemini comparison is recorded in `EXECUTED_RESULTS.md`; its sample is too small to establish superiority. Gemini-vs-Gemini comparison remains pending. |
+| Prompt/model trade-offs and fine-tuning | Several comparisons recorded; still exploratory | Public ULB data: logistic regression vs PyTorch MLP; owner also ran a three-epoch Financial PhraseBank DistilBERT fine-tune (accuracy 0.9581, macro-F1 0.9419). A same-16-sentence DistilBERT-vs-Gemini comparison and one four-case Gemini-vs-Gemini run are recorded in `EXECUTED_RESULTS.md`, including paid list-price estimates. Four cases and one repetition do not establish model superiority; more repeats are needed for stable latency/reliability trade-offs. |
 | Structured/unstructured data with Python and SQL | Implemented | Python scripts train/evaluate on a public transaction CSV and Financial PhraseBank; SQLite tools provide parameterized aggregates. No private payment data is included. |
 | Graph, GraphRAG, graph ML | Implemented as prototype; public real-graph experiment completed | Synthetic GraphSAGE-style experiment and graph-augmented retrieval are present. The official Elliptic++ benchmark ran on 203,769 blockchain transactions. The 93-feature baseline beat the same-or-prior-neighbor feature baseline (F1 0.311 vs 0.249; PR-AUC 0.147 vs 0.139) on the chronological test split. Edges are within coarse time buckets, so this is transductive/offline, not strict real-time; Bitcoin is not PayPal/card traffic. |
 | Stakeholder partnership and production path | Not demonstrated | A production-readiness handoff lists required data, privacy, monitoring, safety, and stakeholder gates. No PayPal stakeholder review or deployment has occurred. |
@@ -20,7 +20,7 @@ This is a traceability guide for a portfolio prototype, not a hiring score or ev
 
 ## Owner-run steps for the pending measurements
 
-For a repeated live evaluation or the remaining Gemini-vs-Gemini comparison, run from `outputs/pulsegraph` after setting the replacement key in PowerShell (never paste it into chat or commit it):
+For a more stable live evaluation after the recorded one-repeat Gemini-vs-Gemini comparison, run from `outputs/pulsegraph` after setting the replacement key in PowerShell (never paste it into chat or commit it):
 
 ```powershell
 $env:GEMINI_INPUT_USD_PER_MILLION = "0.30"
@@ -29,7 +29,7 @@ python app.py agent-evaluate --model $env:GEMINI_MODEL --repeat 5
 python app.py agent-compare --models MODEL_A MODEL_B --repeat 5
 ```
 
-The one-case `multi-agent-evaluate` smoke run is complete. `agent-evaluate --repeat 5` makes 20 model calls. `agent-compare` makes 20 per model. These may incur API charges. Replace the model placeholders with two currently available Gemini model IDs.
+The one-case `multi-agent-evaluate` smoke run and one-repeat two-model comparison are complete. `agent-evaluate --repeat 5` makes 20 model calls. `agent-compare --repeat 5` makes 20 per model. These may incur API charges. Use two currently available Gemini model IDs.
 
 The shown prices are Gemini 3.5 Flash-Lite paid Standard-tier list rates only. Check [Google's current pricing](https://ai.google.dev/gemini-api/docs/pricing) and change them when comparing another model; the estimate is not the account invoice and is not a claim that a Free-tier run was charged.
 
