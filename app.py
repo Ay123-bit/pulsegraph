@@ -4,13 +4,14 @@ import argparse
 import json
 from pathlib import Path
 
-from pulsegraph import benchmark, evaluate, generate_synthetic_cases, investigate, score_transaction
+from pulsegraph import (benchmark, evaluate, generate_synthetic_cases, investigate,
+                        score_transaction, walk_forward_benchmark)
 from sql_store import account_activity, dataset_profile, open_store
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="PulseGraph synthetic payment-risk demo")
-    parser.add_argument("command", choices=("demo", "evaluate", "benchmark", "agent-evaluate", "sql-report", "ask", "investigate", "help"))
+    parser.add_argument("command", choices=("demo", "evaluate", "benchmark", "walk-forward", "agent-evaluate", "sql-report", "ask", "investigate", "help"))
     parser.add_argument("transaction_id", nargs="?", help="transaction ID for investigate")
     parser.add_argument("--question", nargs="+", help="question for the Gemini tool-using RAG agent")
     parser.add_argument("--account", help="account ID for the SQL report")
@@ -27,6 +28,10 @@ def main() -> None:
 
     if args.command == "benchmark":
         print(json.dumps(benchmark(cases), indent=2))
+        return
+
+    if args.command == "walk-forward":
+        print(json.dumps(walk_forward_benchmark(cases), indent=2))
         return
 
     if args.command == "agent-evaluate":

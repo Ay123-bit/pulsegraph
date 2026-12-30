@@ -215,7 +215,6 @@ def benchmark(rows: list[dict[str, Any]], threshold: int = 40) -> dict[str, Any]
             started = perf_counter()
             scores.append(scorer(row))
             latencies.append((perf_counter() - started) * 1000)
-        # Select a decision threshold on training only; never optimize on holdout.
         candidates = sorted(set(train_scores)) or [threshold]
         calibrated = max(candidates, key=lambda value: (
             _binary_metrics(train_labels, [int(score >= value) for score in train_scores], train_scores)["f1"],
@@ -239,6 +238,81 @@ def benchmark(rows: list[dict[str, Any]], threshold: int = 40) -> dict[str, Any]
     }
 
 
+def walk_forward_benchmark(rows: list[dict[str, Any]], folds: int = 5) -> dict[str, Any]:
+    """Evaluate expanding-window temporal folds with a frozen train threshold.
+
+    Each fold scores a later contiguous time block. Threshold selection uses
+    only earlier rows, and feature extraction is point-in-time for every row.
+    This reduces dependence on one lucky split while keeping the synthetic
+    nature of the benchmark explicit.
+    """
+    if folds < 2:
+        raise ValueError("walk-forward benchmark requires at least 2 folds")
+    ordered = sorted(rows, key=lambda row: (row["minute"], row["transaction_id"]))
+    initial_train = max(1, len(ordered) // 2)
+    remaining = len(ordered) - initial_train
+    if remaining < folds:
+        raise ValueError("not enough transactions for the requested fold count")
+    block = remaining // folds
+    definitions = {
+        "combined_evidence": lambda row: score_transaction(ordered, row)["risk_score"],
+        "temporal_only_ablation": lambda row: _ablation_score(ordered, row, "temporal"),
+        "graph_only_ablation": lambda row: _ablation_score(ordered, row, "graph"),
+        "amount_only_baseline": lambda row: min(100, int(row["amount"] / 10)),
+    }
+    per_method: dict[str, list[dict[str, Any]]] = {name: [] for name in definitions}
+    fold_ranges = []
+    for fold_index in range(folds):
+        start = initial_train + fold_index * block
+        stop = len(ordered) if fold_index == folds - 1 else start + block
+        train, holdout = ordered[:start], ordered[start:stop]
+        if not holdout:
+            continue
+        labels_train = [row["label"] for row in train]
+        labels_holdout = [row["label"] for row in holdout]
+        fold_ranges.append({
+            "fold": fold_index + 1,
+            "train_transactions": len(train),
+            "holdout_transactions": len(holdout),
+            "holdout_first_minute": holdout[0]["minute"],
+            "holdout_last_minute": holdout[-1]["minute"],
+            "holdout_positive_cases": sum(labels_holdout),
+        })
+        for name, scorer in definitions.items():
+            train_scores = [scorer(row) for row in train]
+            candidates = sorted(set(train_scores)) or [40]
+            calibrated = max(candidates, key=lambda value: (
+                _binary_metrics(labels_train, [int(score >= value) for score in train_scores], train_scores)["f1"],
+                -_binary_metrics(labels_train, [int(score >= value) for score in train_scores], train_scores)["false_positive_rate"],
+                value,
+            ))
+            scores = [scorer(row) for row in holdout]
+            metrics = _binary_metrics(labels_holdout, [int(score >= calibrated) for score in scores], scores)
+            per_method[name].append({"fold": fold_index + 1,
+                                     "train_selected_threshold": calibrated,
+                                     **metrics})
+
+    summaries = {}
+    metric_names = ("precision", "recall", "f1", "false_positive_rate", "roc_auc_rank_estimate")
+    for name, results in per_method.items():
+        summaries[name] = {
+            "folds": results,
+            "mean": {metric: round(sum(row[metric] for row in results) / len(results), 3)
+                     for metric in metric_names},
+            "min": {metric: min(row[metric] for row in results) for metric in metric_names},
+            "max": {metric: max(row[metric] for row in results) for metric in metric_names},
+        }
+    return {
+        "protocol": "expanding-window walk-forward; each threshold is selected on earlier rows only; point-in-time features",
+        "fold_count": len(fold_ranges),
+        "fold_ranges": fold_ranges,
+        "comparisons": summaries,
+        "limitations": [
+            "All folds reuse one deterministic synthetic generator and share scenario assumptions.",
+            "Fold results are correlated expanding-window estimates, not independent samples.",
+            "Synthetic benchmark results do not estimate production fraud performance.",
+        ],
+    }
 def investigate(rows: list[dict[str, Any]], transaction_id: str) -> dict[str, Any]:
     """Small tool-using investigator; every claim is backed by a local tool result."""
     target = next((row for row in rows if row["transaction_id"] == transaction_id), None)

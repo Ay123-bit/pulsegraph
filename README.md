@@ -22,12 +22,13 @@ Requires Python 3.10 or later. No packages or virtual environment are needed.
 python app.py demo
 python app.py evaluate
 python app.py benchmark
+python app.py walk-forward
 python app.py agent-evaluate
 python app.py sql-report --account BURST-00
 python app.py investigate TX-0042
 ```
 
-The demo prints an investigation and full synthetic-set summary. `benchmark` reports a chronological 70/30 holdout comparison of the combined evidence score, temporal-only ablation, graph-only ablation, and a simple amount-only baseline. Each method's threshold is selected on training data only. `evaluate` also reports scenario slices (isolated benign activity, coordinated rings, rapid pass-through, and outflow bursts), so aggregate scores cannot hide a missed generated pattern. `agent-evaluate` makes three Gemini API calls and reports tool-routing, heuristic grounding/safety checks, latency, and token totals. Its safety heuristic recognizes review-signal/never-proof wording as well as explicit synthetic scope. API usage may incur provider charges; results are smoke-sized and are not a rigorous quality benchmark or an overall project score. `sql-report` demonstrates parameterized SQLite aggregate queries. `investigate` accepts a transaction ID from the generated demo set.
+The demo prints an investigation and full synthetic-set summary. `benchmark` reports a chronological 70/30 holdout comparison of the combined evidence score, temporal-only ablation, graph-only ablation, and a simple amount-only baseline. Each method's threshold is selected on training data only. `walk-forward` adds five expanding-window temporal folds, reports per-fold and mean/min/max metrics, and calibrates every fold's threshold on earlier transactions only. `evaluate` also reports scenario slices (isolated benign activity, coordinated rings, rapid pass-through, and outflow bursts), so aggregate scores cannot hide a missed generated pattern. `agent-evaluate` makes three Gemini API calls and reports tool-routing, heuristic grounding/safety checks, latency, and token totals. Its safety heuristic recognizes review-signal/never-proof wording as well as explicit synthetic scope. API usage may incur provider charges; results are smoke-sized and are not a rigorous quality benchmark or an overall project score. `sql-report` demonstrates parameterized SQLite aggregate queries. `investigate` accepts a transaction ID from the generated demo set.
 
 ## Gemini function-calling + RAG demo
 
@@ -82,7 +83,7 @@ The deterministic review path runs offline and remains reproducible. The optiona
 - Shared infrastructure is evidence for review, never proof of wrongdoing.
 - The evaluation is only meaningful for the generated scenario mix.
 
-The next rigorous extensions are multiple seeded scenario generators and repeated temporal splits, plus measured explanation faithfulness and model latency/cost comparisons. This project does not claim fine-tuning, PyTorch training, RL, or a production-grade RAG index. Those need a real dataset, a defined benchmark, and model/provider access; synthetic demo results cannot validate them.
+The walk-forward report reduces dependence on one split, but its folds still reuse one deterministic synthetic generator and are correlated. The next rigorous extensions are multiple independently seeded scenario generators, measured explanation faithfulness, and model latency/cost comparisons. This project does not claim fine-tuning, PyTorch training, RL, or a production-grade RAG index. Those need a real dataset, a defined benchmark, and model/provider access; synthetic demo results cannot validate them.
 
 ## Portfolio description (use only after reviewing the code)
 
