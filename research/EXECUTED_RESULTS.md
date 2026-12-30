@@ -23,6 +23,7 @@ The two-layer GraphSAGE-style model trained on the 196 synthetic PulseGraph even
 
 ## Not run in this snapshot
 
-- Gemini agent evaluation, three-role workflow, and multi-model comparison: `GEMINI_API_KEY` was not set in the execution session. No provider calls were made. For optional dollar estimates, set current `GEMINI_INPUT_USD_PER_MILLION` and `GEMINI_OUTPUT_USD_PER_MILLION` rates; rates are deliberately not hard-coded.
+- Gemini agent evaluation was run by the project owner against `gemini-3.5-flash-lite` on four fixed cases: routing **1.00**, grounding **1.00**, original heuristic safety pass rate **0.75**, latency p50 **10,199.9 ms**, p95 **16,298.6 ms**, 5,187 input tokens, and 1,113 output tokens. Cost was not estimated because token price rates were not configured. Inspection showed the one safety miss was a checker false negative: the response said “human review” and “never as proof,” which the earlier phrase list did not recognize. The checker now includes those common paraphrases; rerun the four-case evaluation to record the updated rate. This remains a one-run, smoke-sized result and is not a statistically reliable benchmark.
+- Gemini multi-model comparison and three-role workflow were not run in this execution session. For optional dollar estimates, set current `GEMINI_INPUT_USD_PER_MILLION` and `GEMINI_OUTPUT_USD_PER_MILLION` rates; rates are deliberately not hard-coded.
 - A fair or robust subgroup audit: the public table has no demographic or protected-group fields, and the generated graph scenarios are not suitable for such claims.
 - The selected paper's full reproduction: its industrial stream is not public. The project only reproduces a time-aware evaluation principle on the public ULB benchmark.
