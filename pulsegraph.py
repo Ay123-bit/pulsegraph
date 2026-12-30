@@ -21,6 +21,7 @@ def generate_synthetic_cases() -> list[dict[str, Any]]:
             "transaction_id": f"TX-{i:04d}", "minute": i * 20,
             "sender": account, "receiver": f"M{i:03d}", "amount": 18 + (i % 7) * 9,
             "device": f"D{i:03d}", "ip": f"IP-{i:03d}", "label": 0,
+            "scenario": "benign_isolated",
         })
     # A coordinated transfer chain using one device across related accounts.
     tx = 100
@@ -30,6 +31,7 @@ def generate_synthetic_cases() -> list[dict[str, Any]]:
                 "transaction_id": f"TX-{tx:04d}", "minute": start + j * 3,
                 "sender": f"R{wave:02d}-{j:02d}", "receiver": f"R{wave:02d}-{(j+1)%5:02d}",
                 "amount": 18 + (j % 7) * 9, "device": "D-RING", "ip": "IP-RING", "label": 1,
+                "scenario": "coordinated_ring",
             })
             tx += 1
     # A fast pass-through sequence on separate devices, sharing an IP.
@@ -40,6 +42,7 @@ def generate_synthetic_cases() -> list[dict[str, Any]]:
                 "sender": f"P{wave:02d}-{j:02d}", "receiver": f"P{wave:02d}-{j+1:02d}",
                 "amount": 18 + ((j + wave) % 7) * 9, "device": f"D-P{wave:02d}-{j:02d}",
                 "ip": f"IP-PASS-{wave:02d}", "label": 1,
+                "scenario": "rapid_pass_through",
             })
             tx += 1
     # Concentrated outflow bursts; shared device and short intervals add evidence.
@@ -50,6 +53,7 @@ def generate_synthetic_cases() -> list[dict[str, Any]]:
                 "sender": f"BURST-{wave:02d}", "receiver": f"B{wave:02d}-{j:02d}",
                 "amount": 18 + ((j + wave * 2) % 7) * 9, "device": f"D-BURST-{wave:02d}",
                 "ip": f"IP-B{wave:02d}-{j:02d}", "label": 1,
+                "scenario": "outflow_burst",
             })
             tx += 1
     return rows
@@ -72,8 +76,8 @@ def _graph_context(rows: list[dict[str, Any]], target: dict[str, Any]) -> dict[s
         edges.add((row["sender"], row["receiver"]))
     account = target["sender"]
     recent = [r for r in account_out[account] if 0 <= target["minute"] - r["minute"] <= 60]
-    # Include the target event in the short-window burst count.
-    recent_count = len(recent) + 1
+    # The point-in-time graph already contains the target row, so count it once.
+    recent_count = len(recent)
     incoming = [r for r in account_in[account] if 0 <= target["minute"] - r["minute"] <= 90]
     fast_pass = [r for r in incoming if 0 <= target["minute"] - r["minute"] <= 20]
     shared_device_accounts = device_accounts[target["device"]]
@@ -140,6 +144,21 @@ def evaluate(rows: list[dict[str, Any]], threshold: int = 40) -> dict[str, Any]:
     ranked = sorted(zip(labels, scores), key=lambda pair: pair[1], reverse=True)
     k = max(1, sum(labels))
     top_k_recall = sum(y for y, _ in ranked[:k]) / sum(labels) if sum(labels) else 0.0
+    scenario_summary = {}
+    for scenario in sorted({row.get("scenario", "unspecified") for row in rows}):
+        indices = [i for i, row in enumerate(rows) if row.get("scenario", "unspecified") == scenario]
+        scenario_labels = [labels[i] for i in indices]
+        scenario_predictions = [predicted[i] for i in indices]
+        scenario_tp = sum(y == 1 and p == 1 for y, p in zip(scenario_labels, scenario_predictions))
+        scenario_fp = sum(y == 0 and p == 1 for y, p in zip(scenario_labels, scenario_predictions))
+        scenario_fn = sum(y == 1 and p == 0 for y, p in zip(scenario_labels, scenario_predictions))
+        scenario_tn = sum(y == 0 and p == 0 for y, p in zip(scenario_labels, scenario_predictions))
+        scenario_summary[scenario] = {
+            "transactions": len(indices), "positive_cases": sum(scenario_labels),
+            "review_rate": round(sum(scenario_predictions) / len(indices), 3) if indices else 0.0,
+            "recall": round(scenario_tp / (scenario_tp + scenario_fn), 3) if scenario_tp + scenario_fn else None,
+            "false_positive_rate": round(scenario_fp / (scenario_fp + scenario_tn), 3) if scenario_fp + scenario_tn else None,
+        }
     return {
         "dataset": "deterministic synthetic scenarios",
         "transactions": len(rows), "positive_cases": sum(labels), "threshold": threshold,
@@ -148,6 +167,7 @@ def evaluate(rows: list[dict[str, Any]], threshold: int = 40) -> dict[str, Any]:
         "false_positive_rate": round(fp / (fp + tn), 3) if fp + tn else 0.0,
         "roc_auc_rank_estimate": round(_rank_auc(labels, scores), 3),
         "top_k_recall_at_positive_count": round(top_k_recall, 3),
+        "scenario_slices": scenario_summary,
         "warning": "Synthetic scenario metrics are not production estimates.",
     }
 

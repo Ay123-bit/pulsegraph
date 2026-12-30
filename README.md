@@ -26,7 +26,7 @@ python app.py sql-report --account BURST-00
 python app.py investigate TX-0042
 ```
 
-The demo prints an investigation and full synthetic-set summary. `benchmark` reports a chronological 70/30 holdout comparison of the combined evidence score, temporal-only ablation, graph-only ablation, and a simple amount-only baseline. Each method's threshold is selected on training data only. `sql-report` demonstrates parameterized SQLite aggregate queries. `investigate` accepts a transaction ID from the generated demo set.
+The demo prints an investigation and full synthetic-set summary. `benchmark` reports a chronological 70/30 holdout comparison of the combined evidence score, temporal-only ablation, graph-only ablation, and a simple amount-only baseline. Each method's threshold is selected on training data only. `evaluate` also reports scenario slices (isolated benign activity, coordinated rings, rapid pass-through, and outflow bursts), so aggregate scores cannot hide a missed generated pattern. `sql-report` demonstrates parameterized SQLite aggregate queries. `investigate` accepts a transaction ID from the generated demo set.
 
 ## Gemini function-calling + RAG demo
 
@@ -34,6 +34,7 @@ The optional `ask` command uses Gemini's REST `generateContent` function-calling
 
 ```powershell
 $env:GEMINI_API_KEY = "YOUR_KEY"
+$env:GEMINI_MODEL = "gemini-3.5-flash-lite"
 python app.py ask --question "Investigate TX-0104 and explain the evidence and limits"
 ```
 
@@ -71,7 +72,7 @@ synthetic events -> temporal entity graph -> feature and evidence tools
                                              -> metrics + trace
 ```
 
-The project deliberately avoids an external LLM call so it runs offline and its behavior is reproducible. The agent/tool boundary is kept explicit so a future version can compare a local deterministic investigator with an LLM-based one using the same tools and evaluation set.
+The deterministic review path runs offline and remains reproducible. The optional Gemini path uses the same local evidence, retrieval, and SQL tools, with the model restricted to choosing among an explicit allowlist. Offline benchmark metrics evaluate the risk scorer, not Gemini answer quality; an API-backed RAG/agent quality benchmark remains future work.
 
 ## Limits and next steps
 

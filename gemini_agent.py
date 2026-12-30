@@ -30,7 +30,7 @@ def run_agent(question: str, readme_path: str, model: str | None = None) -> dict
     key = os.environ.get("GEMINI_API_KEY")
     if not key:
         raise RuntimeError("GEMINI_API_KEY is not set. Set it locally; never paste the key into chat or commit it.")
-    model = model or os.environ.get("GEMINI_MODEL", "gemini-2.5-flash")
+    model = model or os.environ.get("GEMINI_MODEL", "gemini-3.5-flash-lite")
     cases = generate_synthetic_cases()
     db = open_store(cases)
     docs = corpus(readme_path)
