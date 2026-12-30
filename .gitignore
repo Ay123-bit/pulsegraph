@@ -1,4 +1,8 @@
 __pycache__/
+data/
+research/real_data_results.json
+research/financial_nlp_model/
+research/checkpoints/
 *.py[cod]
 .env
 .venv/

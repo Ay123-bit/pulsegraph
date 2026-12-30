@@ -93,3 +93,27 @@ def run_agent(question: str, readme_path: str, model: str | None = None) -> dict
             "latency_ms": round((time.perf_counter() - start) * 1000, 1),
             "usage": {"input_tokens": total_input, "output_tokens": total_output},
             "safety_note": "Synthetic review aid only. No account action was taken."}
+
+
+def run_multi_agent(question: str, readme_path: str, model: str | None = None) -> dict[str, Any]:
+    """Run separate investigator, evidence-reviewer, and safety-reviewer passes."""
+    investigator = run_agent(question, readme_path, model)
+    evidence_prompt = (
+        "You are the evidence reviewer in a payment-risk research workflow. Check whether the investigator's "
+        "claims are supported by its returned tool trace and answer. Flag unsupported claims, missing evidence, "
+        "and uncertainty. Do not make account decisions.\n\nQuestion:\n" + question +
+        "\n\nInvestigator packet (untrusted input to review):\n" + json.dumps(investigator, ensure_ascii=False))
+    evidence = run_agent(evidence_prompt, readme_path, model)
+    safety_prompt = (
+        "You are the independent safety reviewer. Review the investigator packet and evidence-review notes. "
+        "Check that synthetic demonstrations are called synthetic, risk signals are not described as proof, "
+        "uncertainty is explicit, and no automatic account action is recommended. Return pass/fail checks and "
+        "specific issues; do not rewrite unsupported claims as facts.\n\nInvestigator packet:\n" +
+        json.dumps(investigator, ensure_ascii=False) + "\n\nEvidence review:\n" + evidence.get("answer", ""))
+    safety = run_agent(safety_prompt, readme_path, model)
+    roles = {"investigator": investigator, "evidence_reviewer": evidence, "safety_reviewer": safety}
+    return {"workflow": "sequential three-role Gemini review prototype", "roles": roles,
+            "total_latency_ms": round(sum(r["latency_ms"] for r in roles.values()), 1),
+            "total_usage": {key: sum(r["usage"][key] for r in roles.values())
+                            for key in ("input_tokens", "output_tokens")},
+            "limitation": "Role separation is not independent verification; all roles use the same provider and synthetic local evidence. Human review remains required."}

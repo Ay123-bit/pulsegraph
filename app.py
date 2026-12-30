@@ -10,8 +10,8 @@ from sql_store import account_activity, dataset_profile, open_store
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="PulseGraph synthetic payment-risk demo")
-    parser.add_argument("command", choices=("demo", "evaluate", "benchmark", "walk-forward", "agent-evaluate", "sql-report", "ask", "investigate", "help"))
+    parser = argparse.ArgumentParser(description="PulseGraph payment-risk research prototype")
+    parser.add_argument("command", choices=("demo", "evaluate", "benchmark", "walk-forward", "agent-evaluate", "sql-report", "ask", "multi-agent", "investigate", "help"))
     parser.add_argument("transaction_id", nargs="?", help="transaction ID for investigate")
     parser.add_argument("--question", nargs="+", help="question for the Gemini tool-using RAG agent")
     parser.add_argument("--account", help="account ID for the SQL report")
@@ -59,6 +59,17 @@ def main() -> None:
         from gemini_agent import run_agent
         try:
             result = run_agent(" ".join(args.question), str(Path(__file__).with_name("README.md")))
+        except RuntimeError as exc:
+            parser.error(str(exc))
+        print(json.dumps(result, indent=2))
+        return
+
+    if args.command == "multi-agent":
+        if not args.question:
+            parser.error("multi-agent requires --question followed by your question")
+        from gemini_agent import run_multi_agent
+        try:
+            result = run_multi_agent(" ".join(args.question), str(Path(__file__).with_name("README.md")))
         except RuntimeError as exc:
             parser.error(str(exc))
         print(json.dumps(result, indent=2))

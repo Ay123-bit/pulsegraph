@@ -1,0 +1,7 @@
+# Optional research track. Base PulseGraph still runs with Python's standard library.
+numpy>=1.26
+pandas>=2.2
+scikit-learn>=1.5
+torch>=2.4
+transformers>=4.45
+datasets>=3.0

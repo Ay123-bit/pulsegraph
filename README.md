@@ -1,10 +1,10 @@
 # PulseGraph
 
-**A temporal payment-risk investigation prototype with evidence-first explanations.**
+**A payment-risk research prototype with temporal and graph evidence, LLM tools, and optional supervised-learning research tracks.**
 
 PulseGraph looks for suspicious payment activity by combining transaction timing with relationships between accounts, devices, and IP addresses. A small local investigation agent calls graph and evidence tools, then produces a review packet with the signals it found and the limits of the synthetic demo.
 
-This is an original portfolio prototype, not a claim that no similar idea exists. It uses only synthetic data and is not suitable for real payment decisions.
+The offline demo uses synthetic data. The optional research track adds experiments on public transaction and financial-language datasets; those datasets are not PayPal data and do not qualify this prototype for real payment decisions.
 
 ## Why this project is relevant
 
@@ -12,6 +12,11 @@ This is an original portfolio prototype, not a claim that no similar idea exists
 - **Temporal signals:** checks bursts of payments and fast pass-through of incoming funds.
 - **Agent workflow:** an investigator plans, calls typed local tools, checks its claims against tool evidence, and writes a trace.
 - **Evaluation:** reports precision, recall, F1, false-positive rate, and ranking quality on generated labeled cases.
+- **PyTorch and deep learning:** optional MLP benchmark on a public, anonymized transaction dataset.
+- **NLP and Hugging Face:** optional DistilBERT fine-tuning on a public financial-sentence sentiment benchmark.
+- **Model trade-offs:** compare a class-weighted logistic baseline with an MLP using PR-AUC, ROC-AUC, recall, F1, fit time, and inference time.
+- **Paper reproduction:** documented time-aware evaluation protocol reproduction, with deviations and unavailable proprietary data called out.
+- **Multi-agent workflow:** three Gemini roles for investigation, evidence review, and safety review, with token/latency totals.
 - **Responsible AI:** every result is review-only, includes evidence and counter-signals, and never makes an account action.
 
 ## Run it
@@ -26,6 +31,7 @@ python app.py walk-forward
 python app.py agent-evaluate
 python app.py sql-report --account BURST-00
 python app.py investigate TX-0042
+python app.py multi-agent --question "Investigate TX-0104 and review the evidence limits"
 ```
 
 The demo prints an investigation and full synthetic-set summary. `benchmark` reports a chronological 70/30 holdout comparison of the combined evidence score, temporal-only ablation, graph-only ablation, and a simple amount-only baseline. Each method's threshold is selected on training data only. `walk-forward` adds five expanding-window temporal folds, reports per-fold and mean/min/max metrics, and calibrates every fold's threshold on earlier transactions only. `evaluate` also reports scenario slices (isolated benign activity, coordinated rings, rapid pass-through, and outflow bursts), so aggregate scores cannot hide a missed generated pattern. `agent-evaluate` makes three Gemini API calls and reports tool-routing, heuristic grounding/safety checks, latency, and token totals. Its safety heuristic recognizes review-signal/never-proof wording as well as explicit synthetic scope. API usage may incur provider charges; results are smoke-sized and are not a rigorous quality benchmark or an overall project score. `sql-report` demonstrates parameterized SQLite aggregate queries. `investigate` accepts a transaction ID from the generated demo set.
@@ -43,6 +49,12 @@ python app.py ask --question "Investigate TX-0104 and explain the evidence and l
 You can override the model with `GEMINI_MODEL`. Keep the key out of source files, screenshots, and Git commits. This sends the question and synthetic tool results to Google's Gemini API; don't put private/customer data in the prompt. The `demo`, `evaluate`, `benchmark`, `sql-report`, and `investigate` commands remain offline.
 
 API references: [Gemini API getting started](https://ai.google.dev/gemini-api/docs/get-started) and [function calling guide](https://ai.google.dev/gemini-api/docs/function-calling).
+
+## Optional real-data, PyTorch, Hugging Face, and NLP research
+
+The optional dependencies and reproducible commands are in [research/README.md](research/README.md). This includes a real ULB/Worldline public transaction benchmark, a PyTorch MLP vs logistic-regression trade-off report, and a Hugging Face DistilBERT financial NLP fine-tuning exercise. Raw data, result JSON, and fine-tuned weights stay local and are ignored by Git. The NLP dataset is financial sentiment rather than fraud text, and the public transaction dataset has anonymized PCA features rather than account/device/merchant graph entities.
+
+The selected paper and scope of the reproduction are documented in [research/PAPER_REPRODUCTION.md](research/PAPER_REPRODUCTION.md). It reproduces a time-aware evaluation idea on a public benchmark, not the authors' proprietary industrial data or their reported numeric results.
 
 ## What the prototype does
 
@@ -85,7 +97,7 @@ The deterministic review path runs offline and remains reproducible. The optiona
 - Shared infrastructure is evidence for review, never proof of wrongdoing.
 - The evaluation is only meaningful for the generated scenario mix.
 
-The walk-forward report reduces dependence on one split, but its folds still reuse one deterministic synthetic generator and are correlated. The next rigorous extensions are multiple independently seeded scenario generators, measured explanation faithfulness, and model latency/cost comparisons. This project does not claim fine-tuning, PyTorch training, RL, or a production-grade RAG index. Those need a real dataset, a defined benchmark, and model/provider access; synthetic demo results cannot validate them.
+The walk-forward report still uses one deterministic synthetic generator and correlated folds. Optional public-data experiments add trained baselines and NLP fine-tuning, but they do not validate the synthetic graph signals or establish performance on PayPal traffic. Paper reproduction is partial because the selected paper's industrial stream is not public. Model timing depends on the machine and should only be compared from recorded runs on the same hardware.
 
 ## Portfolio description (use only after reviewing the code)
 

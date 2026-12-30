@@ -1,0 +1,129 @@
+"""Compare a sklearn baseline with a PyTorch MLP on a locally supplied ULB CSV.
+
+Expected columns: Time, Amount, V1..V28, Class. Raw data is deliberately not
+downloaded or committed by this script. The final 20% is held out by source
+order; the preceding 20% selects the F1 threshold. No test labels tune models.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import time
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+import torch
+from sklearn.impute import SimpleImputer
+from sklearn.linear_model import LogisticRegression
+from sklearn.metrics import (average_precision_score, confusion_matrix, f1_score,
+                             precision_score, recall_score, roc_auc_score)
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import StandardScaler
+from torch import nn
+
+
+def metrics(y: np.ndarray, probability: np.ndarray, threshold: float) -> dict:
+    pred = probability >= threshold
+    tn, fp, fn, tp = confusion_matrix(y, pred, labels=[0, 1]).ravel()
+    return {"threshold": float(threshold), "precision": float(precision_score(y, pred, zero_division=0)),
+            "recall": float(recall_score(y, pred, zero_division=0)), "f1": float(f1_score(y, pred, zero_division=0)),
+            "pr_auc": float(average_precision_score(y, probability)), "roc_auc": float(roc_auc_score(y, probability)),
+            "confusion_matrix": {"tn": int(tn), "fp": int(fp), "fn": int(fn), "tp": int(tp)}}
+
+
+def choose_threshold(y: np.ndarray, p: np.ndarray) -> float:
+    grid = np.linspace(0.01, 0.99, 99)
+    return float(max(grid, key=lambda t: f1_score(y, p >= t, zero_division=0)))
+
+
+class FraudMLP(nn.Module):
+    def __init__(self, n: int):
+        super().__init__()
+        self.net = nn.Sequential(nn.Linear(n, 64), nn.ReLU(), nn.Dropout(0.2),
+                                 nn.Linear(64, 32), nn.ReLU(), nn.Linear(32, 1))
+
+    def forward(self, x):
+        return self.net(x).squeeze(1)
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--csv", default="data/creditcard.csv")
+    parser.add_argument("--epochs", type=int, default=20)
+    parser.add_argument("--output", default="research/real_data_results.json")
+    args = parser.parse_args()
+    frame = pd.read_csv(args.csv)
+    required = {"Time", "Amount", "Class", *(f"V{i}" for i in range(1, 29))}
+    missing = sorted(required - set(frame.columns))
+    if missing:
+        raise SystemExit(f"CSV missing required columns: {', '.join(missing)}")
+    x = frame[["Time", "Amount", *(f"V{i}" for i in range(1, 29))]].to_numpy(dtype=np.float32)
+    y = frame["Class"].to_numpy(dtype=np.int64)
+    if not set(np.unique(y)).issubset({0, 1}):
+        raise SystemExit("Class must contain binary labels 0/1.")
+    n = len(y)
+    train_end, val_end = int(n * .60), int(n * .80)
+    if min(y[:train_end].sum(), y[train_end:val_end].sum(), y[val_end:].sum()) == 0:
+        raise SystemExit("A chronological split has no positive cases; inspect source ordering or choose another dataset.")
+    x_train, x_val, x_test = x[:train_end], x[train_end:val_end], x[val_end:]
+    y_train, y_val, y_test = y[:train_end], y[train_end:val_end], y[val_end:]
+
+    sklearn_model = make_pipeline(SimpleImputer(), StandardScaler(),
+                                  LogisticRegression(class_weight="balanced", max_iter=1000, random_state=7))
+    started = time.perf_counter(); sklearn_model.fit(x_train, y_train)
+    sklearn_fit_ms = (time.perf_counter() - started) * 1000
+    p_val = sklearn_model.predict_proba(x_val)[:, 1]
+    threshold = choose_threshold(y_val, p_val)
+    started = time.perf_counter(); p_test = sklearn_model.predict_proba(x_test)[:, 1]
+    sklearn_infer_ms = (time.perf_counter() - started) * 1000 / len(x_test)
+    results = {"logistic_regression": {"validation_f1": float(f1_score(y_val, p_val >= threshold, zero_division=0)),
+                 "test": metrics(y_test, p_test, threshold), "fit_ms": round(sklearn_fit_ms, 2),
+                 "mean_inference_ms_per_row": round(sklearn_infer_ms, 4)}}
+
+    # Imputation/scaling are fitted on train only and reused for validation/test.
+    prep = make_pipeline(SimpleImputer(), StandardScaler())
+    xt = prep.fit_transform(x_train).astype(np.float32)
+    xv = prep.transform(x_val).astype(np.float32)
+    xe = prep.transform(x_test).astype(np.float32)
+    torch.manual_seed(7)
+    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    model = FraudMLP(xt.shape[1]).to(device)
+    positive_weight = torch.tensor([(len(y_train) - y_train.sum()) / max(1, y_train.sum())], device=device)
+    loss_fn = nn.BCEWithLogitsLoss(pos_weight=positive_weight)
+    optimizer = torch.optim.AdamW(model.parameters(), lr=1e-3, weight_decay=1e-4)
+    tx = torch.tensor(xt, device=device); ty = torch.tensor(y_train, dtype=torch.float32, device=device)
+    batch_size = 2048
+    started = time.perf_counter()
+    model.train()
+    for _ in range(args.epochs):
+        order = torch.randperm(len(tx), device=device)
+        for ids in order.split(batch_size):
+            optimizer.zero_grad(set_to_none=True)
+            loss = loss_fn(model(tx[ids]), ty[ids]); loss.backward(); optimizer.step()
+    torch_fit_ms = (time.perf_counter() - started) * 1000
+    model.eval()
+    with torch.no_grad():
+        pv = torch.sigmoid(model(torch.tensor(xv, device=device))).cpu().numpy()
+        threshold = choose_threshold(y_val, pv)
+        started = time.perf_counter()
+        pe = torch.sigmoid(model(torch.tensor(xe, device=device))).cpu().numpy()
+        if device.type == "cuda": torch.cuda.synchronize()
+        torch_infer_ms = (time.perf_counter() - started) * 1000 / len(x_test)
+    results["pytorch_mlp"] = {"validation_f1": float(f1_score(y_val, pv >= threshold, zero_division=0)),
+                              "test": metrics(y_test, pe, threshold), "fit_ms": round(torch_fit_ms, 2),
+                              "mean_inference_ms_per_row": round(torch_infer_ms, 4), "device": str(device),
+                              "epochs": args.epochs}
+    report = {"dataset_file": Path(args.csv).name, "rows": n, "fraud_count": int(y.sum()),
+              "fraud_rate": float(y.mean()), "split": {"train": train_end, "validation": val_end-train_end,
+              "test": n-val_end, "policy": "chronological source-order 60/20/20"},
+              "feature_note": "V1-V28 are anonymized PCA components; real merchant/account/device identifiers are absent.",
+              "models": results, "caveat": "Public benchmark research only; not representative of current PayPal traffic or an operational threshold."}
+    output = Path(args.output); output.parent.mkdir(parents=True, exist_ok=True)
+    output.write_text(json.dumps(report, indent=2), encoding="utf-8")
+    print(json.dumps(report, indent=2))
+    print(f"Saved {output}")
+
+
+if __name__ == "__main__":
+    main()
