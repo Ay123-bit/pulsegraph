@@ -30,7 +30,7 @@ This fine-tunes DistilBERT with Hugging Face Transformers on the `sentences_alla
 
 ## Paper reproduction and multi-agent workflow
 
-See [PAPER_REPRODUCTION.md](PAPER_REPRODUCTION.md) for the bounded reproduction plan and its deviations. `python app.py multi-agent --question "..."` runs three explicitly separated Gemini passes: investigator (tool calling), evidence reviewer (checks the returned packet against cited/tool evidence), and safety reviewer (checks scope and action claims). The JSON includes each role's answer and latency/token totals. It is a prototype workflow; role separation is not an independent guarantee of truth.
+See [PAPER_REPRODUCTION.md](PAPER_REPRODUCTION.md) for the bounded reproduction plan and its deviations. `python app.py multi-agent --question "..."` runs three explicitly separated Gemini passes: investigator (tool calling), evidence reviewer (checks the returned packet against cited/tool evidence), and safety reviewer (checks scope and action claims). `python app.py multi-agent-evaluate` runs one fixed synthetic case through those roles and reports tool routing, grounding/safety heuristic results, latency, tokens, retries, and optional cost. Each command uses three sequential API requests, so provider usage can incur charges. It is a prototype workflow; role separation is not an independent guarantee of truth.
 
 ## Graph ML and GraphRAG-style evidence retrieval
 

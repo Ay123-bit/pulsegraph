@@ -124,15 +124,29 @@ def main() -> None:
                          cutoff: float) -> dict:
             pred = probabilities >= cutoff
             report = {}
+
+            def wilson(successes: int, trials: int, z: float = 1.96) -> list[float] | None:
+                if trials == 0:
+                    return None
+                rate = successes / trials
+                denominator = 1 + z * z / trials
+                center = (rate + z * z / (2 * trials)) / denominator
+                margin = z * np.sqrt((rate * (1 - rate) / trials) + z * z / (4 * trials * trials)) / denominator
+                return [float(max(0.0, center - margin)), float(min(1.0, center + margin))]
+
             for value in sorted(set(groups.tolist())):
                 mask = groups == value
                 tn_g, fp_g, fn_g, tp_g = confusion_matrix(y_part[mask], pred[mask], labels=[0, 1]).ravel()
+                positive_support, negative_support = int(tp_g + fn_g), int(tn_g + fp_g)
                 report[value] = {"count": int(mask.sum()), "positive_rate": float(y_part[mask].mean()),
                                  "precision": float(precision_score(y_part[mask], pred[mask], zero_division=0)),
                                  "recall": float(recall_score(y_part[mask], pred[mask], zero_division=0)),
                                  "false_positive_rate": float(fp_g / max(1, fp_g + tn_g)),
                                  "predicted_positive_rate": float(pred[mask].mean()),
-                                 "positive_support": int(tp_g + fn_g)}
+                                 "positive_support": positive_support,
+                                 "recall_wilson_95": wilson(int(tp_g), positive_support),
+                                 "false_positive_rate_wilson_95": wilson(int(fp_g), negative_support),
+                                 "small_sample_warning": bool(mask.sum() < 30 or min(positive_support, negative_support) < 10)}
             return report
         groups_test = group_values[val_end:]
         results["logistic_regression"]["test_group_diagnostics"] = group_report(

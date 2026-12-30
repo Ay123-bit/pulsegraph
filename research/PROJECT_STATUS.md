@@ -5,14 +5,14 @@ This is a traceability guide for a portfolio prototype, not a hiring score or ev
 | Requirement | Project status | Evidence and boundary |
 |---|---|---|
 | LLM application, multi-step tool use, function calling, RAG | Implemented | Gemini agent calls local investigation, graph-evidence, SQL, and project-context tools. The document retriever is lexical RAG, not vector retrieval. |
-| Multi-agent workflow | Implemented; live run pending | Three sequential investigator, evidence-reviewer, and safety-reviewer roles. The owner’s last live attempt received provider HTTP 503; transient retry is now built in. |
-| Quality, reliability, safety, latency, and cost evaluation | Implemented; latest rerun pending | Four fixed cases, repeats, per-repeat and aggregate metrics, latency/tokens/retry counts, and optional estimated cost. The owner’s 5-repeat run measured routing 1.00, safety 1.00, grounding 0.85. The three grounding misses were checker false negatives (hyphen/underscore names and a truncated citation trace); the checker was fixed after that run, so rerun before reporting a corrected grounding score. Cost is null until current token rates are supplied. |
+| Multi-agent workflow | Implemented; live run pending | Three sequential investigator, evidence-reviewer, and safety-reviewer roles plus a fixed-case `multi-agent-evaluate` command. The owner’s last live attempt received provider HTTP 503; transient retry is now built in. |
+| Quality, reliability, safety, latency, and cost evaluation | Implemented; corrected-grounding rerun pending | Four fixed cases, repeats, per-repeat and aggregate metrics, latency/tokens/retry counts, and optional estimated cost. The owner’s 5-repeat run measured routing 1.00, safety 1.00, grounding 0.85. The three grounding misses were checker false negatives (hyphen/underscore names and a truncated citation trace); the checker was fixed after that run, so rerun before reporting a corrected grounding score. A paid Standard-tier estimate from the run's tokens is **$0.02209** at the official Gemini 3.5 Flash-Lite list rates checked 2026-12-30; actual billing may be $0 on Free tier. |
 | Applied research, paper reproduction, experiments, ablations, write-up | Partial | Public-data time-aware evaluation and written deviations/results are included. Full reproduction is blocked by the selected paper’s unavailable industrial stream. No publication or patent is claimed. |
 | Prompt/model trade-offs and fine-tuning | Partly measured; comparisons pending | Public ULB data: logistic regression vs PyTorch MLP; Financial PhraseBank: one-epoch DistilBERT fine-tune. DistilBERT-vs-Gemini and Gemini-vs-Gemini scripts exist but have not produced recorded comparison results. |
 | Structured/unstructured data with Python and SQL | Implemented | Python scripts train/evaluate on a public transaction CSV and Financial PhraseBank; SQLite tools provide parameterized aggregates. No private payment data is included. |
 | Graph, GraphRAG, graph ML | Implemented as prototype; real graph run pending | Synthetic GraphSAGE-style experiment and graph-augmented retrieval are present. Elliptic++ temporal graph benchmark code is included; run it only after downloading its three CSVs. Bitcoin results do not transfer to PayPal/card traffic. |
 | Stakeholder partnership and production path | Not demonstrated | A production-readiness handoff lists required data, privacy, monitoring, safety, and stakeholder gates. No PayPal stakeholder review or deployment has occurred. |
-| Clear communication of methods/results | Partly demonstrated | README, experiment snapshot, paper-reproduction notes, and this traceability matrix communicate methods and limits. Personal presentation or influence cannot be established by repository files alone. |
+| Clear communication of methods/results | Partly demonstrated | README, experiment snapshot, paper-reproduction notes, this traceability matrix, and [INTERVIEW_TALK_TRACK.md](INTERVIEW_TALK_TRACK.md) explain methods and limits. Personal presentation or influence cannot be established by repository files alone. |
 | ML/NLP/deep learning, PyTorch/Hugging Face, SQL | Project evidence included | PyTorch MLP, Hugging Face DistilBERT fine-tuning, scikit-learn baselines, SQL tools. This demonstrates project implementation, not a complete knowledge assessment. |
 | Statistics, experimental design, transformers/attention, core math, RL | Partly represented | Temporal splits, validation-only threshold selection, ablations, and a synthetic contextual-bandit teaching demo exist. Mathematical depth and interview-level understanding still need personal demonstration. |
 | Responsible AI, robustness, fairness, privacy | Partial | Synthetic-only scope, human-review boundary, safety checks, and local optional group diagnostics are implemented. No protected-group audit is possible with the current public ULB dataset; diagnostics do not certify fairness. |
@@ -23,13 +23,17 @@ This is a traceability guide for a portfolio prototype, not a hiring score or ev
 Run from `outputs/pulsegraph` after setting the replacement key in PowerShell (never paste it into chat or commit it):
 
 ```powershell
+$env:GEMINI_INPUT_USD_PER_MILLION = "0.30"
+$env:GEMINI_OUTPUT_USD_PER_MILLION = "2.50"
 python app.py agent-evaluate --model $env:GEMINI_MODEL --repeat 5
-python app.py multi-agent --model $env:GEMINI_MODEL --question "Investigate synthetic transaction TX-0104 and summarize the evidence limits"
+python app.py multi-agent-evaluate --model $env:GEMINI_MODEL
 python app.py agent-compare --models MODEL_A MODEL_B --repeat 5
 ```
 
 `agent-evaluate --repeat 5` makes 20 model calls. `agent-compare` makes 20 per model. These may incur API charges. Replace the model placeholders with two currently available Gemini model IDs.
 
-For the local/open-weight versus Gemini sentiment comparison, first run `python research/finetune_financial_nlp.py --epochs 3`, then `python research/compare_financial_nlp_models.py --samples 16`. For the real graph experiment, download the three Elliptic++ transaction CSVs as described in [research/README.md](README.md) and run `python research/elliptic_graph_benchmark.py`. For group diagnostics, supply an approved dataset that has a group column and run `python research/real_data_benchmark.py --csv data/creditcard.csv --group-column COLUMN_NAME`.
+The shown prices are Gemini 3.5 Flash-Lite paid Standard-tier list rates only. Check [Google's current pricing](https://ai.google.dev/gemini-api/docs/pricing) and change them when comparing another model; the estimate is not the account invoice and is not a claim that a Free-tier run was charged.
+
+For the local/open-weight versus Gemini sentiment comparison, first run `python research/finetune_financial_nlp.py --epochs 3`, then `python research/compare_financial_nlp_models.py --samples 16`. For the real graph experiment, download the three Elliptic++ transaction CSVs as described in [research/README.md](README.md) and run `python research/elliptic_graph_benchmark.py`. For group diagnostics, supply an approved dataset that has a group column and run `python research/real_data_benchmark.py --csv data/creditcard.csv --group-column COLUMN_NAME`; results include Wilson 95% intervals and low-support warnings, but they are not an audit certification.
 
 Actual PayPal-data validation, a full paper reproduction, fairness sign-off, stakeholder acceptance, and production deployment remain external gates; this repository cannot manufacture those results.

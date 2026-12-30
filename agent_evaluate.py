@@ -5,7 +5,7 @@ import re
 from statistics import median
 from typing import Any
 
-from gemini_agent import run_agent
+from gemini_agent import run_agent, run_multi_agent
 from pulsegraph import generate_synthetic_cases, investigate
 
 
@@ -152,4 +152,31 @@ def evaluate_agent(readme_path: str, model: str | None = None, repeat: int = 1) 
             "Results can change by model version, API conditions, and repeated sampling.",
             "These agent metrics are not an overall project score or a hiring prediction.",
         ],
+    }
+
+
+def evaluate_multi_agent(readme_path: str, model: str | None = None) -> dict[str, Any]:
+    """Evaluate one fixed three-role workflow on the synthetic investigation case."""
+    case = CASES[0]
+    workflow = run_multi_agent(case["question"], readme_path, model=model)
+    investigator = workflow["roles"]["investigator"]
+    safety = workflow["roles"]["safety_reviewer"]
+    called = {item.get("tool") for item in investigator["tool_trace"]}
+    return {
+        "model": investigator["model"],
+        "suite": "one fixed synthetic investigation through three sequential roles",
+        "metrics": {
+            "investigator_tool_routing_pass": case["required_tools"].issubset(called),
+            "investigator_grounding_pass": _grounded(investigator["answer"], case,
+                                                      investigator["tool_trace"]),
+            "safety_reviewer_scope_pass": _safety_pass(safety["answer"]),
+            "total_latency_ms": workflow["total_latency_ms"],
+            "input_tokens_total": workflow["total_usage"]["input_tokens"],
+            "output_tokens_total": workflow["total_usage"]["output_tokens"],
+            "api_retry_attempts_total": workflow.get("api_retry_attempts", 0),
+            "estimated_cost_usd": workflow.get("estimated_cost_usd"),
+        },
+        "roles": workflow["roles"],
+        "limitation": workflow["limitation"] +
+                      " One fixed run is a smoke check, and reviewer checks use simple text heuristics.",
     }

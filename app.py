@@ -11,7 +11,7 @@ from sql_store import account_activity, dataset_profile, open_store
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="PulseGraph payment-risk research prototype")
-    parser.add_argument("command", choices=("demo", "evaluate", "benchmark", "walk-forward", "agent-evaluate", "agent-compare", "sql-report", "ask", "multi-agent", "investigate", "help"))
+    parser.add_argument("command", choices=("demo", "evaluate", "benchmark", "walk-forward", "agent-evaluate", "agent-compare", "multi-agent-evaluate", "sql-report", "ask", "multi-agent", "investigate", "help"))
     parser.add_argument("transaction_id", nargs="?", help="transaction ID for investigate")
     parser.add_argument("--question", nargs="+", help="question for the Gemini tool-using RAG agent")
     parser.add_argument("--account", help="account ID for the SQL report")
@@ -62,6 +62,15 @@ def main() -> None:
         except RuntimeError as exc:
             parser.error(str(exc))
         print(json.dumps(comparison, indent=2))
+        return
+
+    if args.command == "multi-agent-evaluate":
+        from agent_evaluate import evaluate_multi_agent
+        try:
+            print(json.dumps(evaluate_multi_agent(str(Path(__file__).with_name("README.md")),
+                                                  model=args.model), indent=2))
+        except RuntimeError as exc:
+            parser.error(str(exc))
         return
 
     if args.command == "sql-report":
