@@ -1,0 +1,95 @@
+"""Gemini function-calling investigator using the standard-library HTTP client."""
+from __future__ import annotations
+
+import json
+import os
+import time
+import urllib.error
+import urllib.request
+from typing import Any
+
+from pulsegraph import generate_synthetic_cases, investigate
+from retrieval import corpus, retrieve
+from sql_store import account_activity, open_store
+
+
+FUNCTIONS = [
+    {"name": "inspect_transaction", "description": "Get evidence-backed review findings for a synthetic transaction ID.",
+     "parameters": {"type": "OBJECT", "properties": {"transaction_id": {"type": "STRING"}},
+                    "required": ["transaction_id"]}},
+    {"name": "retrieve_project_context", "description": "Retrieve relevant project or safety documentation passages (RAG).",
+     "parameters": {"type": "OBJECT", "properties": {"query": {"type": "STRING"}},
+                    "required": ["query"]}},
+    {"name": "query_account_activity", "description": "Get allowlisted aggregate SQL activity for an account ID.",
+     "parameters": {"type": "OBJECT", "properties": {"account": {"type": "STRING"}},
+                    "required": ["account"]}},
+]
+
+
+def run_agent(question: str, readme_path: str, model: str | None = None) -> dict[str, Any]:
+    key = os.environ.get("GEMINI_API_KEY")
+    if not key:
+        raise RuntimeError("GEMINI_API_KEY is not set. Set it locally; never paste the key into chat or commit it.")
+    model = model or os.environ.get("GEMINI_MODEL", "gemini-2.5-flash")
+    cases = generate_synthetic_cases()
+    db = open_store(cases)
+    docs = corpus(readme_path)
+    contents: list[dict[str, Any]] = [{"role": "user", "parts": [{"text": question}]}]
+    trace: list[dict[str, Any]] = []
+    total_input = total_output = 0
+    start = time.perf_counter()
+    final_text = ""
+
+    def call_api() -> dict[str, Any]:
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+        body = json.dumps({"contents": contents,
+                           "systemInstruction": {"parts": [{"text": "You are a careful payment-risk research assistant. Use tools for claims about transactions, cite retrieved source labels in prose, distinguish synthetic demo evidence from real-world facts, and never claim fraud is proven or recommend automatic account action. State uncertainty."}]},
+                           "tools": [{"functionDeclarations": FUNCTIONS}],
+                           "toolConfig": {"functionCallingConfig": {"mode": "AUTO"}},
+                           "generationConfig": {"temperature": 0, "maxOutputTokens": 500}}).encode()
+        req = urllib.request.Request(url, data=body, headers={"Content-Type": "application/json", "x-goog-api-key": key}, method="POST")
+        try:
+            with urllib.request.urlopen(req, timeout=60) as response:
+                return json.loads(response.read().decode("utf-8"))
+        except urllib.error.HTTPError as exc:
+            detail = exc.read().decode("utf-8", errors="replace")[:1000]
+            raise RuntimeError(f"Gemini API returned HTTP {exc.code}: {detail}") from exc
+
+    try:
+        for round_no in range(5):
+            response = call_api()
+            usage = response.get("usageMetadata", {})
+            total_input += int(usage.get("promptTokenCount", 0))
+            total_output += int(usage.get("candidatesTokenCount", 0))
+            candidates = response.get("candidates", [])
+            if not candidates:
+                raise RuntimeError("Gemini returned no candidate content.")
+            model_content = candidates[0].get("content", {"role": "model", "parts": []})
+            contents.append(model_content)
+            calls = [part["functionCall"] for part in model_content.get("parts", []) if "functionCall" in part]
+            if not calls:
+                final_text = "\n".join(part.get("text", "") for part in model_content.get("parts", []))
+                break
+            response_parts = []
+            for function_call in calls:
+                name, args = function_call.get("name"), function_call.get("args", {})
+                if name == "inspect_transaction":
+                    result = investigate(cases, str(args.get("transaction_id", "")))
+                elif name == "retrieve_project_context":
+                    result = {"passages": retrieve(str(args.get("query", "")), docs)}
+                elif name == "query_account_activity":
+                    result = account_activity(db, str(args.get("account", "")))
+                else:
+                    result = {"error": "Tool is not allowlisted."}
+                trace.append({"round": round_no + 1, "tool": name, "arguments": args,
+                              "result_summary": str(result)[:1200]})
+                response_parts.append({"functionResponse": {"name": name, "response": {"result": result}}})
+            contents.append({"role": "user", "parts": response_parts})
+        else:
+            raise RuntimeError("Agent reached the 5-round tool-call limit.")
+    finally:
+        db.close()
+    return {"model": model, "answer": final_text, "tool_trace": trace,
+            "latency_ms": round((time.perf_counter() - start) * 1000, 1),
+            "usage": {"input_tokens": total_input, "output_tokens": total_output},
+            "safety_note": "Synthetic review aid only. No account action was taken."}

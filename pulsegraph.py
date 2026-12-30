@@ -3,6 +3,7 @@ from __future__ import annotations
 from collections import Counter, defaultdict
 from datetime import datetime, timedelta, timezone
 from itertools import combinations
+from time import perf_counter
 from typing import Any
 
 
@@ -14,38 +15,50 @@ def generate_synthetic_cases() -> list[dict[str, Any]]:
     """Return deterministic labeled transactions with benign and injected patterns."""
     rows: list[dict[str, Any]] = []
     # Benign baseline: mostly isolated accounts with modest, spaced activity.
-    for i in range(36):
+    for i in range(100):
         account = f"A{i:03d}"
         rows.append({
-            "transaction_id": f"TX-{i:04d}", "minute": i * 17,
+            "transaction_id": f"TX-{i:04d}", "minute": i * 20,
             "sender": account, "receiver": f"M{i:03d}", "amount": 18 + (i % 7) * 9,
             "device": f"D{i:03d}", "ip": f"IP-{i:03d}", "label": 0,
         })
     # A coordinated transfer chain using one device across related accounts.
-    for j in range(8):
-        rows.append({
-            "transaction_id": f"TX-{36+j:04d}", "minute": 700 + j * 3,
-            "sender": f"R{j:02d}", "receiver": f"R{(j+1)%8:02d}",
-            "amount": 420 + j * 11, "device": "D-RING", "ip": "IP-RING", "label": 1,
-        })
+    tx = 100
+    for wave, start in enumerate((120, 420, 720, 1020, 1320, 1620)):
+        for j in range(5):
+            rows.append({
+                "transaction_id": f"TX-{tx:04d}", "minute": start + j * 3,
+                "sender": f"R{wave:02d}-{j:02d}", "receiver": f"R{wave:02d}-{(j+1)%5:02d}",
+                "amount": 18 + (j % 7) * 9, "device": "D-RING", "ip": "IP-RING", "label": 1,
+            })
+            tx += 1
     # A fast pass-through sequence on separate devices, sharing an IP.
-    for j in range(6):
-        rows.append({
-            "transaction_id": f"TX-{44+j:04d}", "minute": 900 + j * 2,
-            "sender": f"P{j:02d}", "receiver": f"P{j+1:02d}",
-            "amount": 610 + j * 7, "device": f"D-P{j:02d}", "ip": "IP-PASS", "label": 1,
-        })
+    for wave, start in enumerate((140, 440, 740, 1040, 1340, 1640)):
+        for j in range(6):
+            rows.append({
+                "transaction_id": f"TX-{tx:04d}", "minute": start + j * 2,
+                "sender": f"P{wave:02d}-{j:02d}", "receiver": f"P{wave:02d}-{j+1:02d}",
+                "amount": 18 + ((j + wave) % 7) * 9, "device": f"D-P{wave:02d}-{j:02d}",
+                "ip": f"IP-PASS-{wave:02d}", "label": 1,
+            })
+            tx += 1
     # Concentrated outflow bursts; shared device and short intervals add evidence.
-    for j in range(5):
-        rows.append({
-            "transaction_id": f"TX-{50+j:04d}", "minute": 1100 + j,
-            "sender": "BURST", "receiver": f"B{j:02d}", "amount": 330 + j * 15,
-            "device": "D-BURST", "ip": f"IP-B{j:02d}", "label": 1,
-        })
+    for wave, start in enumerate((160, 460, 760, 1060, 1360, 1660)):
+        for j in range(5):
+            rows.append({
+                "transaction_id": f"TX-{tx:04d}", "minute": start + j,
+                "sender": f"BURST-{wave:02d}", "receiver": f"B{wave:02d}-{j:02d}",
+                "amount": 18 + ((j + wave * 2) % 7) * 9, "device": f"D-BURST-{wave:02d}",
+                "ip": f"IP-B{wave:02d}-{j:02d}", "label": 1,
+            })
+            tx += 1
     return rows
 
 
 def _graph_context(rows: list[dict[str, Any]], target: dict[str, Any]) -> dict[str, Any]:
+    # Enforce point-in-time features: no event later than the target may affect it.
+    rows = [row for row in rows
+            if (row["minute"], row["transaction_id"]) <= (target["minute"], target["transaction_id"])]
     device_accounts: dict[str, set[str]] = defaultdict(set)
     ip_accounts: dict[str, set[str]] = defaultdict(set)
     account_out: dict[str, list[dict[str, Any]]] = defaultdict(list)
@@ -136,6 +149,73 @@ def evaluate(rows: list[dict[str, Any]], threshold: int = 40) -> dict[str, Any]:
         "roc_auc_rank_estimate": round(_rank_auc(labels, scores), 3),
         "top_k_recall_at_positive_count": round(top_k_recall, 3),
         "warning": "Synthetic scenario metrics are not production estimates.",
+    }
+
+
+def _binary_metrics(labels: list[int], predictions: list[int], scores: list[int]) -> dict[str, Any]:
+    tp = sum(y == 1 and p == 1 for y, p in zip(labels, predictions))
+    fp = sum(y == 0 and p == 1 for y, p in zip(labels, predictions))
+    fn = sum(y == 1 and p == 0 for y, p in zip(labels, predictions))
+    tn = sum(y == 0 and p == 0 for y, p in zip(labels, predictions))
+    precision = tp / (tp + fp) if tp + fp else 0.0
+    recall = tp / (tp + fn) if tp + fn else 0.0
+    f1 = 2 * precision * recall / (precision + recall) if precision + recall else 0.0
+    return {"confusion_matrix": {"tp": tp, "fp": fp, "fn": fn, "tn": tn},
+            "precision": round(precision, 3), "recall": round(recall, 3), "f1": round(f1, 3),
+            "false_positive_rate": round(fp / (fp + tn), 3) if fp + tn else 0.0,
+            "roc_auc_rank_estimate": round(_rank_auc(labels, scores), 3)}
+
+
+def _ablation_score(rows: list[dict[str, Any]], target: dict[str, Any], mode: str) -> int:
+    result = score_transaction(rows, target)
+    keep = {"temporal": {"outgoing_burst", "rapid_pass_through"},
+            "graph": {"device_cluster", "ip_cluster", "two_hop_path"}}[mode]
+    return min(100, sum(item["points"] for item in result["evidence"] if item["signal"] in keep))
+
+
+def benchmark(rows: list[dict[str, Any]], threshold: int = 40) -> dict[str, Any]:
+    """Compare evidence score and simple baselines on a chronological holdout."""
+    ordered = sorted(rows, key=lambda row: (row["minute"], row["transaction_id"]))
+    cut = max(1, int(len(ordered) * 0.7))
+    holdout = ordered[cut:]
+    labels = [row["label"] for row in holdout]
+    definitions = {
+        "combined_evidence": lambda row: score_transaction(ordered, row)["risk_score"],
+        "temporal_only_ablation": lambda row: _ablation_score(ordered, row, "temporal"),
+        "graph_only_ablation": lambda row: _ablation_score(ordered, row, "graph"),
+        "amount_only_baseline": lambda row: min(100, int(row["amount"] / 10)),
+    }
+    train_labels = [row["label"] for row in ordered[:cut]]
+    results = {}
+    for name, scorer in definitions.items():
+        train_scores = [scorer(row) for row in ordered[:cut]]
+        scores = []
+        latencies = []
+        for row in holdout:
+            started = perf_counter()
+            scores.append(scorer(row))
+            latencies.append((perf_counter() - started) * 1000)
+        # Select a decision threshold on training only; never optimize on holdout.
+        candidates = sorted(set(train_scores)) or [threshold]
+        calibrated = max(candidates, key=lambda value: (
+            _binary_metrics(train_labels, [int(score >= value) for score in train_scores], train_scores)["f1"],
+            -_binary_metrics(train_labels, [int(score >= value) for score in train_scores], train_scores)["false_positive_rate"],
+            value,
+        ))
+        sorted_latency = sorted(latencies)
+        p95_index = max(0, min(len(sorted_latency) - 1, int(0.95 * len(sorted_latency) + 0.999) - 1))
+        results[name] = {"train_selected_threshold": calibrated,
+                         "scorer_latency_ms": {"p50": round(sorted_latency[len(sorted_latency) // 2], 3),
+                                               "p95": round(sorted_latency[p95_index], 3)},
+                         **_binary_metrics(labels, [int(value >= calibrated) for value in scores], scores)}
+    return {
+        "protocol": "single chronological 70/30 split; features use events at or before each transaction",
+        "train_transactions": cut, "holdout_transactions": len(holdout),
+        "holdout_positive_cases": sum(labels),
+        "comparisons": results,
+        "limitations": ["Synthetic scenarios are deliberately simplified.",
+                        "Thresholds are selected on the training partition; one split is not enough for robust generalization claims.",
+                        "This single split is not an estimate of production performance."],
     }
 
 

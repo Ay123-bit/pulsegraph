@@ -2,14 +2,18 @@ from __future__ import annotations
 
 import argparse
 import json
+from pathlib import Path
 
-from pulsegraph import evaluate, generate_synthetic_cases, investigate, score_transaction
+from pulsegraph import benchmark, evaluate, generate_synthetic_cases, investigate, score_transaction
+from sql_store import account_activity, dataset_profile, open_store
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="PulseGraph synthetic payment-risk demo")
-    parser.add_argument("command", choices=("demo", "evaluate", "investigate", "help"))
+    parser.add_argument("command", choices=("demo", "evaluate", "benchmark", "sql-report", "ask", "investigate", "help"))
     parser.add_argument("transaction_id", nargs="?", help="transaction ID for investigate")
+    parser.add_argument("--question", nargs="+", help="question for the Gemini tool-using RAG agent")
+    parser.add_argument("--account", help="account ID for the SQL report")
     args = parser.parse_args()
 
     if args.command == "help":
@@ -19,6 +23,32 @@ def main() -> None:
     cases = generate_synthetic_cases()
     if args.command == "evaluate":
         print(json.dumps(evaluate(cases), indent=2))
+        return
+
+    if args.command == "benchmark":
+        print(json.dumps(benchmark(cases), indent=2))
+        return
+
+    if args.command == "sql-report":
+        db = open_store(cases)
+        try:
+            report = {"dataset": dataset_profile(db)}
+            if args.account:
+                report["account_activity"] = account_activity(db, args.account)
+            print(json.dumps(report, indent=2))
+        finally:
+            db.close()
+        return
+
+    if args.command == "ask":
+        if not args.question:
+            parser.error("ask requires --question followed by your question")
+        from gemini_agent import run_agent
+        try:
+            result = run_agent(" ".join(args.question), str(Path(__file__).with_name("README.md")))
+        except RuntimeError as exc:
+            parser.error(str(exc))
+        print(json.dumps(result, indent=2))
         return
 
     if args.command == "investigate":

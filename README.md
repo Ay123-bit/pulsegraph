@@ -21,10 +21,25 @@ Requires Python 3.10 or later. No packages or virtual environment are needed.
 ```powershell
 python app.py demo
 python app.py evaluate
+python app.py benchmark
+python app.py sql-report --account BURST-00
 python app.py investigate TX-0042
 ```
 
-The demo prints a short investigation and evaluation summary. `investigate` accepts a transaction ID from the generated demo set. `python app.py help` lists commands.
+The demo prints an investigation and full synthetic-set summary. `benchmark` reports a chronological 70/30 holdout comparison of the combined evidence score, temporal-only ablation, graph-only ablation, and a simple amount-only baseline. Each method's threshold is selected on training data only. `sql-report` demonstrates parameterized SQLite aggregate queries. `investigate` accepts a transaction ID from the generated demo set.
+
+## Gemini function-calling + RAG demo
+
+The optional `ask` command uses Gemini's REST `generateContent` function-calling API, a local lexical retriever over README/evidence passages, and an allowlisted SQLite account summary tool. It caps the tool loop at five rounds and returns a trace, end-to-end latency, and input/output token usage (a cost proxy; dollar cost varies by model and current pricing). The offline benchmark reports p50/p95 local scorer latency separately from networked LLM latency. No key is stored in project files. To use it, set `GEMINI_API_KEY` in the current PowerShell session, then run:
+
+```powershell
+$env:GEMINI_API_KEY = "YOUR_KEY"
+python app.py ask --question "Investigate TX-0104 and explain the evidence and limits"
+```
+
+You can override the model with `GEMINI_MODEL`. Keep the key out of source files, screenshots, and Git commits. This sends the question and synthetic tool results to Google's Gemini API; don't put private/customer data in the prompt. The `demo`, `evaluate`, `benchmark`, `sql-report`, and `investigate` commands remain offline.
+
+API references: [Gemini API getting started](https://ai.google.dev/gemini-api/docs/get-started) and [function calling guide](https://ai.google.dev/gemini-api/docs/function-calling).
 
 ## What the prototype does
 
@@ -37,7 +52,15 @@ The transparent risk score uses four evidence groups:
 3. multiple accounts using the same device;
 4. short multi-account transfer chains.
 
-Each score contribution is attached to a traceable evidence record. A simple counterfactual view shows the score with each evidence group removed, making it easier to see which signals drive a review.
+Each score contribution is attached to a traceable evidence record. A counterfactual view shows the score with each evidence group removed. Feature construction is point-in-time: transactions later than the target (including same-minute events ordered after it) are excluded from graph context.
+
+## Evaluation discipline
+
+- The benchmark orders events by timestamp and transaction ID, then evaluates only the final 30% as a holdout.
+- It compares the combined score against temporal-only and graph-only ablations and an amount-only baseline.
+- Each method's threshold is selected on the chronological training portion, then frozen for holdout evaluation. The report includes confusion matrices, precision, recall, F1, false-positive rate, and a rank AUC estimate.
+- This is a single split on generated scenarios, not cross-validation and not a claim about real fraud performance. The baseline score is intentionally transparent rather than a trained production model.
+- Labels are used only in metric computation, never by feature extraction or scoring.
 
 ## Architecture
 
@@ -57,10 +80,10 @@ The project deliberately avoids an external LLM call so it runs offline and its 
 - Shared infrastructure is evidence for review, never proof of wrongdoing.
 - The evaluation is only meaningful for the generated scenario mix.
 
-Good next extensions: build a separately labeled temporal holdout set, add graph-feature ablations, measure latency and explanation faithfulness, and compare a PyTorch/Hugging Face model or an LLM investigator without changing the evidence tools.
+The next rigorous extensions are multiple seeded scenario generators and repeated temporal splits, plus measured explanation faithfulness and model latency/cost comparisons. This project does not claim fine-tuning, PyTorch training, RL, or a production-grade RAG index. Those need a real dataset, a defined benchmark, and model/provider access; synthetic demo results cannot validate them.
 
 ## Portfolio description (use only after reviewing the code)
 
-> Built PulseGraph, an offline payment-risk investigation prototype that combines temporal transaction features with account-device-IP graph context. Added a tool-using evidence agent, score counterfactuals, and synthetic benchmark metrics for precision, recall, F1, false-positive rate, and ranking quality.
+> Built PulseGraph, a payment-risk research prototype with point-in-time temporal/graph evidence, a Gemini function-calling investigator with local RAG and allowlisted SQLite tools, and a chronological synthetic benchmark with train-selected thresholds, ablations, and baseline metrics.
 
 Keep the word **synthetic** in the project description. Do not present generated metrics as production performance.
