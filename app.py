@@ -17,6 +17,8 @@ def main() -> None:
     parser.add_argument("--account", help="account ID for the SQL report")
     parser.add_argument("--model", help="Gemini model ID for ask, agent-evaluate, or multi-agent")
     parser.add_argument("--models", nargs="+", help="Gemini model IDs for a same-suite comparison")
+    parser.add_argument("--repeat", type=int, default=1,
+                        help="number of repetitions for agent-evaluate/agent-compare (each repetition makes four API calls)")
     args = parser.parse_args()
 
     if args.command == "help":
@@ -38,8 +40,11 @@ def main() -> None:
 
     if args.command == "agent-evaluate":
         from agent_evaluate import evaluate_agent
+        if args.repeat < 1:
+            parser.error("--repeat must be at least 1")
         try:
-            print(json.dumps(evaluate_agent(str(Path(__file__).with_name("README.md")), model=args.model), indent=2))
+            print(json.dumps(evaluate_agent(str(Path(__file__).with_name("README.md")),
+                                            model=args.model, repeat=args.repeat), indent=2))
         except RuntimeError as exc:
             parser.error(str(exc))
         return
@@ -47,9 +52,12 @@ def main() -> None:
     if args.command == "agent-compare":
         if not args.models or len(args.models) < 2:
             parser.error("agent-compare requires --models followed by at least two Gemini model IDs")
+        if args.repeat < 1:
+            parser.error("--repeat must be at least 1")
         from agent_evaluate import evaluate_agent
         try:
-            comparison = {model: evaluate_agent(str(Path(__file__).with_name("README.md")), model=model)
+            comparison = {model: evaluate_agent(str(Path(__file__).with_name("README.md")),
+                                                model=model, repeat=args.repeat)
                           for model in args.models}
         except RuntimeError as exc:
             parser.error(str(exc))

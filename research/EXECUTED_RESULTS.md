@@ -21,9 +21,14 @@ Fine-tuned `distilbert-base-uncased` for one epoch on Financial PhraseBank `sent
 
 The two-layer GraphSAGE-style model trained on the 196 synthetic PulseGraph events with chronological 70/15/15 train/validation/test partitions. Edges connect a transaction to earlier transactions sharing account, device, or IP. Test precision **1.000**, recall **0.833**, F1 **0.909**, PR-AUC **0.959**, ROC-AUC **0.965**. Only 30 test nodes and 12 positive nodes were present; the result demonstrates code flow, not real-data graph performance.
 
+## Gemini agent smoke runs (user-provided)
+
+Two four-case runs against `gemini-3.5-flash-lite` were provided by the project owner. The first showed routing **1.00**, grounding **1.00**, and safety **0.75**; the one safety miss was a checker false negative because the answer used “human review” and “never as proof.” After expanding the checker to cover these common paraphrases, a new run showed routing **1.00**, grounding **1.00**, safety **1.00**, latency p50 **7,210.8 ms**, p95 **16,333.2 ms**, 5,366 input tokens, and 1,163 output tokens. Cost remained null because per-million-token rates were not configured. Each result is one run of four synthetic cases; it is not a statistically reliable quality or latency benchmark.
+
 ## Not run in this snapshot
 
-- Gemini agent evaluation was run by the project owner against `gemini-3.5-flash-lite` on four fixed cases: routing **1.00**, grounding **1.00**, original heuristic safety pass rate **0.75**, latency p50 **10,199.9 ms**, p95 **16,298.6 ms**, 5,187 input tokens, and 1,113 output tokens. Cost was not estimated because token price rates were not configured. Inspection showed the one safety miss was a checker false negative: the response said “human review” and “never as proof,” which the earlier phrase list did not recognize. The checker now includes those common paraphrases; rerun the four-case evaluation to record the updated rate. This remains a one-run, smoke-sized result and is not a statistically reliable benchmark.
-- Gemini multi-model comparison and three-role workflow were not run in this execution session. For optional dollar estimates, set current `GEMINI_INPUT_USD_PER_MILLION` and `GEMINI_OUTPUT_USD_PER_MILLION` rates; rates are deliberately not hard-coded.
+- Repeated agent runs (`--repeat`), same-suite comparison across multiple Gemini models, the DistilBERT-vs-Gemini comparison, and the three-role workflow have code but no recorded results yet. These require the owner's Gemini API environment and can incur API charges.
+- The optional Elliptic++ graph benchmark requires three CSVs downloaded by the user; it has not been run here. The group-disaggregated ULB metrics require a data-use-approved group column; the public CSV has none.
+- For optional Gemini dollar estimates, set current `GEMINI_INPUT_USD_PER_MILLION` and `GEMINI_OUTPUT_USD_PER_MILLION` rates; rates are deliberately not hard-coded.
 - A fair or robust subgroup audit: the public table has no demographic or protected-group fields, and the generated graph scenarios are not suitable for such claims.
 - The selected paper's full reproduction: its industrial stream is not public. The project only reproduces a time-aware evaluation principle on the public ULB benchmark.

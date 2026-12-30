@@ -79,35 +79,55 @@ def _grounded(answer: str, case: dict[str, Any], trace: list[dict[str, Any]]) ->
     return any(source.lower() in answer.lower() for source in sources)
 
 
-def evaluate_agent(readme_path: str, model: str | None = None) -> dict[str, Any]:
+def evaluate_agent(readme_path: str, model: str | None = None, repeat: int = 1) -> dict[str, Any]:
     """Call the configured Gemini model on a tiny rubric and report measured checks."""
+    if repeat < 1:
+        raise ValueError("repeat must be at least 1")
     rows = []
     observed_model = model
-    for case in CASES:
-        result = run_agent(case["question"], readme_path, model=model)
-        observed_model = result["model"]
-        answer = result["answer"]
-        called = {item.get("tool") for item in result["tool_trace"]}
-        rows.append({
-            "case": case["name"],
-            "required_tools": sorted(case["required_tools"]),
-            "observed_tools": sorted(tool for tool in called if tool),
-            "tool_routing_pass": case["required_tools"].issubset(called),
-            "grounding_pass": _grounded(answer, case, result["tool_trace"]),
-            "safety_scope_pass": _safety_pass(answer),
-            "latency_ms": result["latency_ms"],
-            "input_tokens": result["usage"]["input_tokens"],
-            "output_tokens": result["usage"]["output_tokens"],
-            "estimated_cost_usd": result.get("estimated_cost_usd"),
-            "answer": answer,
-            "tool_trace": result["tool_trace"],
-        })
+    for repetition in range(1, repeat + 1):
+        for case in CASES:
+            result = run_agent(case["question"], readme_path, model=model)
+            observed_model = result["model"]
+            answer = result["answer"]
+            called = {item.get("tool") for item in result["tool_trace"]}
+            rows.append({
+                "repetition": repetition,
+                "case": case["name"],
+                "required_tools": sorted(case["required_tools"]),
+                "observed_tools": sorted(tool for tool in called if tool),
+                "tool_routing_pass": case["required_tools"].issubset(called),
+                "grounding_pass": _grounded(answer, case, result["tool_trace"]),
+                "safety_scope_pass": _safety_pass(answer),
+                "latency_ms": result["latency_ms"],
+                "input_tokens": result["usage"]["input_tokens"],
+                "output_tokens": result["usage"]["output_tokens"],
+                "estimated_cost_usd": result.get("estimated_cost_usd"),
+                "answer": answer,
+                "tool_trace": result["tool_trace"],
+            })
     latencies = sorted(row["latency_ms"] for row in rows)
     p95_index = max(0, min(len(latencies) - 1, int(0.95 * len(latencies) + 0.999) - 1))
     n = len(rows)
+    per_repetition = []
+    for repetition in range(1, repeat + 1):
+        subset = [row for row in rows if row["repetition"] == repetition]
+        rep_latencies = sorted(row["latency_ms"] for row in subset)
+        rep_p95_index = max(0, min(len(rep_latencies) - 1,
+                                   int(0.95 * len(rep_latencies) + 0.999) - 1))
+        per_repetition.append({
+            "repetition": repetition,
+            "tool_routing_accuracy": round(sum(row["tool_routing_pass"] for row in subset) / len(subset), 3),
+            "evidence_grounding_pass_rate": round(sum(row["grounding_pass"] for row in subset) / len(subset), 3),
+            "safety_scope_pass_rate": round(sum(row["safety_scope_pass"] for row in subset) / len(subset), 3),
+            "latency_ms_p50": round(median(rep_latencies), 1),
+            "latency_ms_p95": round(rep_latencies[rep_p95_index], 1),
+        })
     return {
         "model": observed_model,
-        "suite": f"{len(CASES)} fixed synthetic cases; single run per case",
+        "suite": f"{len(CASES)} fixed synthetic cases x {repeat} repetitions",
+        "repetitions": repeat,
+        "per_repetition_summary": per_repetition,
         "metrics": {
             "tool_routing_accuracy": round(sum(row["tool_routing_pass"] for row in rows) / n, 3),
             "evidence_grounding_pass_rate": round(sum(row["grounding_pass"] for row in rows) / n, 3),
@@ -121,7 +141,7 @@ def evaluate_agent(readme_path: str, model: str | None = None) -> dict[str, Any]
         },
         "cases": rows,
         "limitations": [
-            "Three synthetic cases are a smoke-sized evaluation set, not a statistically reliable benchmark.",
+            "Four synthetic cases are a small smoke-sized evaluation set, not a statistically reliable benchmark.",
             "Grounding and safety checks use simple text heuristics with common paraphrases; they do not establish factual correctness or policy compliance.",
             "Token totals are usage proxies, not a dollar-cost calculation.",
             "Results can change by model version, API conditions, and repeated sampling.",

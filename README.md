@@ -29,14 +29,14 @@ python app.py demo
 python app.py evaluate
 python app.py benchmark
 python app.py walk-forward
-python app.py agent-evaluate
-python app.py agent-compare --models MODEL_A MODEL_B
+python app.py agent-evaluate --repeat 5
+python app.py agent-compare --models MODEL_A MODEL_B --repeat 5
 python app.py sql-report --account BURST-00
 python app.py investigate TX-0042
 python app.py multi-agent --question "Investigate TX-0104 and review the evidence limits"
 ```
 
-The demo prints an investigation and full synthetic-set summary. `benchmark` reports a chronological 70/30 holdout comparison of the combined evidence score, temporal-only ablation, graph-only ablation, and a simple amount-only baseline. Each method's threshold is selected on training data only. `walk-forward` adds five expanding-window temporal folds, reports per-fold and mean/min/max metrics, and calibrates every fold's threshold on earlier transactions only. `evaluate` also reports scenario slices (isolated benign activity, coordinated rings, rapid pass-through, and outflow bursts), so aggregate scores cannot hide a missed generated pattern. `agent-evaluate` makes three Gemini API calls and reports tool-routing, heuristic grounding/safety checks, latency, and token totals. Its safety heuristic recognizes review-signal/never-proof wording as well as explicit synthetic scope. API usage may incur provider charges; results are smoke-sized and are not a rigorous quality benchmark or an overall project score. `sql-report` demonstrates parameterized SQLite aggregate queries. `investigate` accepts a transaction ID from the generated demo set.
+The demo prints an investigation and full synthetic-set summary. `benchmark` reports a chronological 70/30 holdout comparison of the combined evidence score, temporal-only ablation, graph-only ablation, and a simple amount-only baseline. Each method's threshold is selected on training data only. `walk-forward` adds five expanding-window temporal folds, reports per-fold and mean/min/max metrics, and calibrates every fold's threshold on earlier transactions only. `evaluate` also reports scenario slices (isolated benign activity, coordinated rings, rapid pass-through, and outflow bursts), so aggregate scores cannot hide a missed generated pattern. `agent-evaluate` runs four fixed Gemini cases and reports tool routing, heuristic grounding/safety checks, latency, and token totals. Use `--repeat N` to repeat the four-case suite; each repetition makes four API calls. `agent-compare` applies the same suite to multiple Gemini model IDs. API usage may incur provider charges; results remain a small smoke benchmark, not a rigorous quality benchmark or project score. `sql-report` demonstrates parameterized SQLite aggregate queries. `investigate` accepts a transaction ID from the generated demo set.
 
 ## Gemini function-calling + RAG demo
 
@@ -54,7 +54,7 @@ API references: [Gemini API getting started](https://ai.google.dev/gemini-api/do
 
 ## Optional real-data, PyTorch, Hugging Face, and NLP research
 
-The optional dependencies and reproducible commands are in [research/README.md](research/README.md). This includes a public ULB/Worldline transaction benchmark, PyTorch MLP vs logistic-regression trade-offs, Hugging Face DistilBERT financial NLP fine-tuning, and a point-in-time GraphSAGE-style demonstration over the small synthetic event graph. Raw data, result JSON, and fine-tuned weights stay local and are ignored by Git. The NLP dataset is financial sentiment rather than fraud text, and the public transaction dataset has anonymized PCA features rather than account/device/merchant graph entities.
+The optional dependencies and reproducible commands are in [research/README.md](research/README.md). This includes a public ULB/Worldline transaction benchmark, PyTorch MLP vs logistic-regression trade-offs, Hugging Face DistilBERT financial NLP fine-tuning, a point-in-time GraphSAGE-style synthetic demonstration, and an optional Elliptic++ real blockchain transaction-graph comparison. Raw data, result JSON, and fine-tuned weights stay local and are ignored by Git. The NLP dataset is financial sentiment rather than fraud text; Elliptic++ is public Bitcoin data rather than PayPal/card payments. Optional group metrics are exploratory diagnostics, not a fairness certification. See [research/PRODUCTION_READINESS.md](research/PRODUCTION_READINESS.md) for the data, deployment, and stakeholder gates.
 
 The selected paper and scope of the reproduction are documented in [research/PAPER_REPRODUCTION.md](research/PAPER_REPRODUCTION.md). It reproduces a time-aware evaluation idea on a public benchmark, not the authors' proprietary industrial data or their reported numeric results.
 

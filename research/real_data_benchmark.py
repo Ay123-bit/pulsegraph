@@ -51,6 +51,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--csv", default="data/creditcard.csv")
     parser.add_argument("--epochs", type=int, default=20)
+    parser.add_argument("--group-column", help="optional approved group column for local test-split diagnostics")
     parser.add_argument("--output", default="research/real_data_results.json")
     args = parser.parse_args()
     frame = pd.read_csv(args.csv)
@@ -62,6 +63,10 @@ def main() -> None:
     y = frame["Class"].to_numpy(dtype=np.int64)
     if not set(np.unique(y)).issubset({0, 1}):
         raise SystemExit("Class must contain binary labels 0/1.")
+    if args.group_column and args.group_column not in frame.columns:
+        raise SystemExit(f"Group column not found: {args.group_column}")
+    group_values = (frame[args.group_column].fillna("unknown").astype(str).to_numpy()
+                    if args.group_column else None)
     n = len(y)
     train_end, val_end = int(n * .60), int(n * .80)
     if min(y[:train_end].sum(), y[train_end:val_end].sum(), y[val_end:].sum()) == 0:
@@ -114,10 +119,32 @@ def main() -> None:
                               "test": metrics(y_test, pe, threshold), "fit_ms": round(torch_fit_ms, 2),
                               "mean_inference_ms_per_row": round(torch_infer_ms, 4), "device": str(device),
                               "epochs": args.epochs}
+    if group_values is not None:
+        def group_report(probabilities: np.ndarray, y_part: np.ndarray, groups: np.ndarray,
+                         cutoff: float) -> dict:
+            pred = probabilities >= cutoff
+            report = {}
+            for value in sorted(set(groups.tolist())):
+                mask = groups == value
+                tn_g, fp_g, fn_g, tp_g = confusion_matrix(y_part[mask], pred[mask], labels=[0, 1]).ravel()
+                report[value] = {"count": int(mask.sum()), "positive_rate": float(y_part[mask].mean()),
+                                 "precision": float(precision_score(y_part[mask], pred[mask], zero_division=0)),
+                                 "recall": float(recall_score(y_part[mask], pred[mask], zero_division=0)),
+                                 "false_positive_rate": float(fp_g / max(1, fp_g + tn_g)),
+                                 "predicted_positive_rate": float(pred[mask].mean()),
+                                 "positive_support": int(tp_g + fn_g)}
+            return report
+        groups_test = group_values[val_end:]
+        results["logistic_regression"]["test_group_diagnostics"] = group_report(
+            p_test, y_test, groups_test, results["logistic_regression"]["test"]["threshold"])
+        results["pytorch_mlp"]["test_group_diagnostics"] = group_report(
+            pe, y_test, groups_test, results["pytorch_mlp"]["test"]["threshold"])
     report = {"dataset_file": Path(args.csv).name, "rows": n, "fraud_count": int(y.sum()),
               "fraud_rate": float(y.mean()), "split": {"train": train_end, "validation": val_end-train_end,
               "test": n-val_end, "policy": "chronological source-order 60/20/20"},
               "feature_note": "V1-V28 are anonymized PCA components; real merchant/account/device identifiers are absent.",
+              "group_diagnostics_note": ("Exploratory test-split metrics only; group column is not a feature and this is not a fairness certification."
+                                         if args.group_column else "Not run: no approved group column was supplied."),
               "models": results, "caveat": "Public benchmark research only; not representative of current PayPal traffic or an operational threshold."}
     output = Path(args.output); output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(json.dumps(report, indent=2), encoding="utf-8")
