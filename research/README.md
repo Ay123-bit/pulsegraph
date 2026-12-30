@@ -26,7 +26,7 @@ Expand-Archive -LiteralPath 'data/german-credit.zip' -DestinationPath 'data/germ
 python research/german_credit_fairness_audit.py
 ```
 
-The script removes the combined personal-status/sex field from model inputs, uses it to form coarse evaluation groups, and reports selection, true-positive, and false-positive rates with Wilson 95% intervals. This old 1,000-row German credit sample is a methods exercise, not a current-population or PayPal fairness audit; other fields can still proxy group membership. Raw data and JSON output stay local and ignored by Git.
+The script removes the combined personal-status/sex field from model inputs, uses it to form coarse evaluation groups, and reports selection, true-positive, and false-positive rates with Wilson 95% intervals. It uses five-repeat, stratified five-fold cross-validation and records per-repeat variation. This old 1,000-row German credit sample is a methods exercise, not a current-population or PayPal fairness audit; other fields can still proxy group membership. Raw data and JSON output stay local and ignored by Git.
 
 ## NLP and Hugging Face fine-tuning
 

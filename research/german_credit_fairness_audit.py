@@ -16,7 +16,7 @@ import pandas as pd
 from sklearn.compose import ColumnTransformer
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import accuracy_score, roc_auc_score
-from sklearn.model_selection import train_test_split
+from sklearn.model_selection import StratifiedKFold
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import OneHotEncoder, StandardScaler
 
@@ -66,20 +66,27 @@ def main() -> None:
         x[column] = pd.to_numeric(x[column], errors="raise")
     categorical = [column for column in x.columns if column not in NUMERIC]
 
-    indices = np.arange(len(frame))
     stratifier = np.char.add(y.astype(str), group.astype(str))
-    train, test = train_test_split(indices, test_size=0.30, random_state=17,
-                                   stratify=stratifier)
     transform = ColumnTransformer([
         ("numeric", StandardScaler(), NUMERIC),
         ("categorical", OneHotEncoder(handle_unknown="ignore"), categorical),
     ])
     model = make_pipeline(transform, LogisticRegression(max_iter=1000, random_state=17))
-    model.fit(x.iloc[train], y[train])
-    probabilities = model.predict_proba(x.iloc[test])[:, 1]
+    repeat_probabilities = []
+    for seed in range(17, 22):
+        fold_probability = np.full(len(frame), np.nan, dtype=float)
+        splitter = StratifiedKFold(n_splits=5, shuffle=True, random_state=seed)
+        for train_idx, test_idx in splitter.split(x, stratifier):
+            model.fit(x.iloc[train_idx], y[train_idx])
+            fold_probability[test_idx] = model.predict_proba(x.iloc[test_idx])[:, 1]
+        if np.isnan(fold_probability).any():
+            raise RuntimeError("Every row must receive exactly one out-of-fold prediction per repeat.")
+        repeat_probabilities.append(fold_probability)
+    repeat_probabilities = np.asarray(repeat_probabilities)
+    probabilities = repeat_probabilities.mean(axis=0)
     predicted_good = probabilities >= 0.5
-    y_test = y[test]
-    group_test = group[test]
+    y_test = y
+    group_test = group
 
     group_metrics = {}
     for name in ("female-coded", "male-coded"):
@@ -106,13 +113,20 @@ def main() -> None:
     result = {
         "dataset": "UCI Statlog German Credit Data (historical public dataset)",
         "source": "https://archive.ics.uci.edu/dataset/144/statloggermancreditdata",
-        "rows": int(len(frame)), "held_out_rows": int(len(test)), "seed": 17,
-        "split": "70/30 stratified by outcome and coarse sex-coded group",
+        "rows": int(len(frame)), "out_of_fold_rows_per_repeat": int(len(frame)),
+        "cross_validation": "5-fold stratified by outcome and coarse sex-coded group, repeated 5 times (seeds 17-21); each row is scored only by fold models that excluded it",
         "target": "good credit risk (UCI class 1); class 2 is bad credit risk",
         "sensitive_group": "A92/A95 female-coded; A91/A93/A94 male-coded; combined UCI personal-status/sex field excluded from model features",
         "model": "standardized numeric + one-hot categorical logistic regression; fixed probability threshold 0.5",
         "overall": {"accuracy": float(accuracy_score(y_test, predicted_good)),
                     "roc_auc": float(roc_auc_score(y_test, probabilities))},
+        "repeat_variation": {
+            "accuracy_each_repeat": [float(accuracy_score(y, p >= 0.5)) for p in repeat_probabilities],
+            "roc_auc_each_repeat": [float(roc_auc_score(y, p)) for p in repeat_probabilities],
+            "female_minus_male_selection_rate_each_repeat": [],
+            "female_minus_male_true_positive_rate_each_repeat": [],
+            "female_minus_male_bad_credit_fpr_each_repeat": [],
+        },
         "groups": group_metrics,
         "female_minus_male_gaps": {
             "selection_rate_difference": float(fs - ms),
@@ -120,14 +134,28 @@ def main() -> None:
             "equal_opportunity_tpr_difference": float(ft - mt),
             "bad_credit_fpr_difference": float(ff - mf),
         },
-        "limitations": [
-            "This 1,000-row historical German credit dataset is not PayPal data and does not represent a current applicant population.",
-            "The group variable combines sex and marital-status categories; the coarse mapping is an imperfect proxy.",
-            "Removing the group column does not remove proxy effects from other features.",
-            "One random split and wide group confidence intervals are exploratory, not a fairness certification or legal conclusion.",
-            "Metrics depend on the chosen target, threshold, sample composition, and error costs.",
-        ],
     }
+    for p in repeat_probabilities:
+        pred = p >= 0.5
+        female_mask = group == "female-coded"
+        male_mask = group == "male-coded"
+        female_good = female_mask & (y == 1)
+        male_good = male_mask & (y == 1)
+        result["repeat_variation"]["female_minus_male_selection_rate_each_repeat"].append(
+            float(pred[female_mask].mean() - pred[male_mask].mean()))
+        result["repeat_variation"]["female_minus_male_true_positive_rate_each_repeat"].append(
+            float(pred[female_good].mean() - pred[male_good].mean()))
+        female_bad = female_mask & (y == 0)
+        male_bad = male_mask & (y == 0)
+        result["repeat_variation"]["female_minus_male_bad_credit_fpr_each_repeat"].append(
+            float(pred[female_bad].mean() - pred[male_bad].mean()))
+    result["limitations"] = [
+        "This 1,000-row historical German credit dataset is not PayPal data and does not represent a current applicant population.",
+        "The group variable combines sex and marital-status categories; the coarse mapping is an imperfect proxy.",
+        "Removing the group column does not remove proxy effects from other features.",
+        "Repeated cross-validation reduces dependence on one split, but the sample remains small and intervals do not capture all model-training uncertainty; this is not a fairness certification or legal conclusion.",
+        "Metrics depend on the chosen target, threshold, sample composition, and error costs.",
+    ]
     output = Path(args.output)
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(json.dumps(result, indent=2), encoding="utf-8")
