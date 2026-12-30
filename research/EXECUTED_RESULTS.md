@@ -48,6 +48,8 @@ For a **paid Standard-tier estimate** using Google's Gemini 3.5 Flash-Lite rates
 
 A later attempt at five repetitions and a three-role run received Gemini HTTP **503 UNAVAILABLE** responses during high demand. No result was recorded for those attempts. The client now retries transient HTTP 429/500/502/503/504 responses at most twice per call with bounded delays; future runs may still fail if the provider remains unavailable.
 
+The owner subsequently completed one live three-role multi-agent smoke run on the fixed synthetic case `TX-0104` using `gemini-3.5-flash-lite`. Investigator tool routing, evidence grounding, and safety review all passed. Total latency was **20,365 ms**, with **5,238 input** and **1,118 output tokens**, and no API retries. The CLI reported cost as null because rates were not configured. At the paid Standard-tier rates above, the list-price estimate is **$0.00437 USD**; actual billing may be $0 on Free tier. This is one fixed case, and the three roles share one provider, so it is not independent verification or a broad reliability benchmark. The pasted run log ends at the command for a Gemini-vs-Gemini comparison and contains no comparison output, so that result remains pending.
+
 ## Not run in this snapshot
 
 - Same-suite comparison across multiple Gemini models and the three-role workflow still have code but no recorded successful results. These require the owner's Gemini API environment and can incur API charges. The DistilBERT-vs-Gemini comparison is recorded above on only 16 sentences.
