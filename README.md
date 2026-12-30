@@ -65,6 +65,8 @@ Each score contribution is attached to a traceable evidence record. A counterfac
 - This is a single split on generated scenarios, not cross-validation and not a claim about real fraud performance. The baseline score is intentionally transparent rather than a trained production model.
 - Labels are used only in metric computation, never by feature extraction or scoring.
 
+The five-fold walk-forward output is summarized in [BENCHMARK_RESULTS.md](BENCHMARK_RESULTS.md). It is still based on the same deterministic synthetic generator, so it is not a real-world performance estimate.
+
 ## Architecture
 
 ```text
